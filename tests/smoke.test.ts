@@ -6,6 +6,6 @@ describe('smoke', () => {
     expect(globalThis.crypto.subtle).toBeDefined();
   });
   it('core index resolves', () => {
-    expect(core).toBeDefined();
+    expect(core.VERSION).toBe('0.1.0');
   });
 });
