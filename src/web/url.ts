@@ -9,7 +9,13 @@ function setParam(name: string, value: string | null): void {
   const url = new URL(location.href);
   if (value) url.searchParams.set(name, value);
   else url.searchParams.delete(name);
-  history.replaceState(null, '', url);
+  const next = url.pathname + url.search + url.hash;
+  if (next === location.pathname + location.search + location.hash) return;
+  try {
+    history.replaceState(null, '', url);
+  } catch {
+    // browsers may rate-limit replaceState; URL sync is best-effort
+  }
 }
 
 export function readNsFromUrl(loc: Location): { ns?: string; error?: string } {

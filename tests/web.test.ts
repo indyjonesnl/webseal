@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { init } from '../src/web/main';
@@ -292,5 +292,28 @@ describe('web page', () => {
     expect(out).toMatch(/username:/);
     expect(out).toMatch(/password:/);
     expect(out).not.toContain('change-me');
+  });
+
+  it('does not call replaceState when the URL would not change', () => {
+    boot();
+    fill('input', exampleSecret('keep'));
+    const spy = vi.spyOn(history, 'replaceState');
+    fill('input', exampleSecret('keep') + '# c\n');
+    fill('input', exampleSecret('keep') + '# cc\n');
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('a throwing replaceState does not stop output clearing or status refresh', async () => {
+    boot();
+    fill('pub', fx('pub-spki.pem'));
+    $('btn-seal').click();
+    await tick();
+    expect($('output').value).toContain('SealedSecret');
+    const spy = vi.spyOn(history, 'replaceState').mockImplementation(() => { throw new DOMException('x', 'SecurityError'); });
+    expect(() => fill('input', exampleSecret('new-ns'))).not.toThrow();
+    expect($('output').value).toBe('');
+    expect($('status').textContent).not.toContain('Sealed.');
+    spy.mockRestore();
   });
 });

@@ -23,7 +23,7 @@ Pick one of three scopes (it is bound into the ciphertext, so it cannot be chang
 
 The page prefills the input with an example Secret that uses `stringData`, so you enter plain (raw) values; `data` values must still be base64. The Secret's `metadata.namespace` is mirrored into `?ns=<namespace>` (a plain namespace string, not encoded) as you edit; opening a URL with `?ns=team-a` pre-fills that namespace in the example. An invalid `ns` is ignored with a notice. `?ns=` and `?pub=` coexist.
 
-The page writes the `?pub=` parameter itself as you type or paste the public key, so just bookmark (or copy) the address bar URL; opening it later pre-fills the key. Only the public key is ever put there; never the private key or secret data.
+The page writes the `?pub=` parameter itself as you type or paste the public key, so just bookmark (or copy) the address bar URL; opening it later pre-fills the key. The URL carries only the public key and the namespace, never the private key or secret values.
 
 If you generate links by hand: the value must be the **base64url** encoding (RFC 4648, no padding) of the public key's PEM text. Raw PEM values are rejected ("not valid; ignoring it").
 

@@ -150,10 +150,10 @@ export function init(root: Document): void {
     const detected = detectScope(input.value);
     if (detected && detected !== lastDetected) for (const r of radios) r.checked = r.value === detected;
     lastDetected = detected;
-    const ns = namespaceOf(input.value);
-    if (ns !== undefined) writeNsToUrl(ns);
     invalidate();
     refresh();
+    const ns = namespaceOf(input.value);
+    if (ns !== undefined) writeNsToUrl(ns);
   });
 
   const fromUrl = readPubFromUrl(win.location);
