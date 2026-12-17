@@ -30,7 +30,8 @@
       </fieldset>
 
       <label for="input">Input (Secret to seal, or SealedSecret to validate/decrypt)</label>
-      <textarea id="input" rows="12" spellcheck="false" autocomplete="off"></textarea>
+      <p class="hint">Use <code>stringData</code> for plain (raw) values; <code>data</code> values must be base64.</p>
+      <textarea id="input" rows="12" spellcheck="false" autocomplete="off" placeholder="Use stringData for plain values (data needs base64)"></textarea>
 
       <div class="actions">
         <button id="btn-seal" type="button">Seal</button>

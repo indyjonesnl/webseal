@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { init } from '../src/web/main';
 import { encodePub } from '../src/web/url';
+import { exampleSecret } from '../src/web/example';
 
 const fx = (n: string) => readFileSync(resolve(process.cwd(), 'tests/fixtures', n), 'utf8');
 const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
@@ -32,6 +33,7 @@ describe('web page', () => {
 
   it('disables all buttons and names missing items with empty keys', () => {
     boot();
+    fill('input', '');
     for (const b of ['btn-seal', 'btn-validate', 'btn-decrypt']) expect($(b).disabled).toBe(true);
     expect($('status').textContent).toContain('public key');
     expect($('status').textContent).toContain('private key');
@@ -54,6 +56,7 @@ describe('web page', () => {
 
   it('priv enables Validate/Decrypt only once input is non-empty', () => {
     boot();
+    fill('input', '');
     fill('priv', fx('key-pkcs8.pem'));
     expect($('btn-validate').disabled).toBe(true);
     fill('input', 'x: 1');
@@ -204,5 +207,90 @@ describe('web page', () => {
     fill('priv', `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...der))}\n-----END PRIVATE KEY-----\n`);
     await tick();
     expect($('status').textContent).toMatch(/do not belong together/);
+  });
+
+  it('prefills the example Secret with raw stringData and the default namespace', () => {
+    boot();
+    expect($('input').value).toBe(exampleSecret());
+    expect($('input').value).toContain('stringData:');
+    expect($('input').value).toContain('namespace: default');
+    expect($('btn-seal').disabled).toBe(true);
+    expect($('status').textContent).toContain('Seal needs: public key');
+    expect($('status').textContent).not.toContain('Validate needs: input');
+    fill('pub', fx('pub-spki.pem'));
+    expect($('btn-seal').disabled).toBe(false);
+  });
+
+  it('untouched example leaves the URL without ns', () => {
+    boot();
+    expect(location.search).not.toContain('ns=');
+  });
+
+  it('?ns= prefills the namespace in the example', () => {
+    boot('?ns=team-a');
+    expect($('input').value).toContain('namespace: team-a');
+    expect($('input').value).not.toContain('namespace: default');
+    expect(location.search).toContain('ns=team-a');
+  });
+
+  it('invalid ?ns= is ignored with a visible notice', () => {
+    boot('?ns=Bad_NS');
+    expect($('input').value).toContain('namespace: default');
+    expect($('status').textContent).toMatch(/ns.*not valid/);
+  });
+
+  it('editing the namespace in the YAML updates ?ns=', () => {
+    boot();
+    fill('input', exampleSecret('other-ns'));
+    expect(new URLSearchParams(location.search).get('ns')).toBe('other-ns');
+  });
+
+  it('removing or emptying the namespace removes ?ns=', () => {
+    boot('?ns=team-a');
+    fill('input', exampleSecret('x').replace('  namespace: x\n', ''));
+    expect(location.search).not.toContain('ns=');
+    fill('input', exampleSecret('x'));
+    expect(location.search).toContain('ns=x');
+    fill('input', exampleSecret('x').replace('namespace: x', 'namespace: ""'));
+    expect(location.search).not.toContain('ns=');
+    fill('input', exampleSecret('x'));
+    fill('input', exampleSecret('x').replace('namespace: x', 'namespace: Not_Valid'));
+    expect(location.search).not.toContain('ns=');
+  });
+
+  it('unparsable YAML leaves the URL unchanged', () => {
+    boot();
+    fill('input', exampleSecret('keep-me'));
+    fill('input', 'a: [unclosed\n  b: : :');
+    expect(new URLSearchParams(location.search).get('ns')).toBe('keep-me');
+  });
+
+  it('pub and ns coexist after every update', () => {
+    boot('?x=1');
+    fill('pub', fx('pub-spki.pem'));
+    fill('input', exampleSecret('team-b'));
+    let p = new URLSearchParams(location.search);
+    expect(p.get('ns')).toBe('team-b');
+    expect(p.get('pub')).toBeTruthy();
+    expect(p.get('x')).toBe('1');
+    fill('pub', fx('pub-spki.pem').trim() + '\n');
+    fill('pub', fx('key-pkcs8.pem'));
+    p = new URLSearchParams(location.search);
+    expect(p.get('ns')).toBe('team-b');
+    expect(p.get('pub')).toBeNull();
+    expect(p.get('x')).toBe('1');
+  });
+
+  it('seals the default example end to end', async () => {
+    boot();
+    fill('pub', fx('pub-spki.pem'));
+    $('btn-seal').click();
+    await tick();
+    const out = $('output').value;
+    expect(out).toContain('kind: SealedSecret');
+    expect(out).toContain('namespace: default');
+    expect(out).toMatch(/username:/);
+    expect(out).toMatch(/password:/);
+    expect(out).not.toContain('change-me');
   });
 });

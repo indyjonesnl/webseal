@@ -1,7 +1,9 @@
 import { seal, validate, decrypt, requirements, checkPair, type Action } from '../core/actions';
 import { scopeFromAnnotations, type Scope } from '../core/scope';
 import { parseSingleResource } from '../core/secret';
-import { PRIVATE_KEY_RE, readPubFromUrl, writePubToUrl } from './url';
+import { parseAllDocuments } from 'yaml';
+import { PRIVATE_KEY_RE, isValidNamespace, readNsFromUrl, readPubFromUrl, writeNsToUrl, writePubToUrl } from './url';
+import { exampleSecret } from './example';
 
 const ACTIONS: Action[] = ['seal', 'validate', 'decrypt'];
 
@@ -11,6 +13,20 @@ function detectScope(yaml: string): Scope | null {
     return scopeFromAnnotations(res?.metadata?.annotations);
   } catch {
     return null;
+  }
+}
+
+/** undefined: YAML did not parse (leave URL alone); null: parsed but no valid namespace. */
+function namespaceOf(yaml: string): string | null | undefined {
+  try {
+    const doc = parseAllDocuments(yaml)[0];
+    if (!doc) return null;
+    if (doc.errors.length) return undefined;
+    const m = doc.toJS();
+    const ns = m && typeof m === 'object' && !Array.isArray(m) ? m.metadata?.namespace : undefined;
+    return typeof ns === 'string' && isValidNamespace(ns) ? ns : null;
+  } catch {
+    return undefined;
   }
 }
 
@@ -134,12 +150,16 @@ export function init(root: Document): void {
     const detected = detectScope(input.value);
     if (detected && detected !== lastDetected) for (const r of radios) r.checked = r.value === detected;
     lastDetected = detected;
+    const ns = namespaceOf(input.value);
+    if (ns !== undefined) writeNsToUrl(ns);
     invalidate();
     refresh();
   });
 
   const fromUrl = readPubFromUrl(win.location);
   if (fromUrl.pem) pub.value = fromUrl.pem;
-  if (fromUrl.error) notice = fromUrl.error;
+  const nsFromUrl = readNsFromUrl(win.location);
+  input.value = exampleSecret(nsFromUrl.ns);
+  notice = [fromUrl.error, nsFromUrl.error].filter(Boolean).join('\n');
   onKeysChanged();
 }

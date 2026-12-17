@@ -1,4 +1,27 @@
 const PARAM = 'pub';
+const NS_PARAM = 'ns';
+
+export function isValidNamespace(ns: string): boolean {
+  return ns.length <= 63 && /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(ns);
+}
+
+function setParam(name: string, value: string | null): void {
+  const url = new URL(location.href);
+  if (value) url.searchParams.set(name, value);
+  else url.searchParams.delete(name);
+  history.replaceState(null, '', url);
+}
+
+export function readNsFromUrl(loc: Location): { ns?: string; error?: string } {
+  const v = new URLSearchParams(loc.search).get(NS_PARAM);
+  if (v === null || v === '') return {};
+  if (!isValidNamespace(v)) return { error: 'The ns parameter in the URL is not valid; ignoring it.' };
+  return { ns: v };
+}
+
+export function writeNsToUrl(ns: string | null): void {
+  setParam(NS_PARAM, ns && isValidNamespace(ns) ? ns : null);
+}
 
 export function encodePub(pem: string): string {
   const bytes = new TextEncoder().encode(pem);
@@ -30,8 +53,5 @@ export function readPubFromUrl(loc: Location): { pem?: string; error?: string } 
 export const PRIVATE_KEY_RE = /PRIVATE KEY/;
 
 export function writePubToUrl(pem: string): void {
-  const url = new URL(location.href);
-  if (pem.trim() && !PRIVATE_KEY_RE.test(pem)) url.searchParams.set(PARAM, encodePub(pem.trim()));
-  else url.searchParams.delete(PARAM);
-  history.replaceState(null, '', url);
+  setParam(PARAM, pem.trim() && !PRIVATE_KEY_RE.test(pem) ? encodePub(pem.trim()) : null);
 }
