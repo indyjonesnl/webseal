@@ -38,9 +38,9 @@ Local development: `npm ci && npm run dev`. Tests: `npm test`.
 Run straight from GitHub (the `prepare` script builds the CLI on install):
 
 ```sh
-npx github:<owner>/webseal seal secret.yaml --public-key pub.pem > sealed.yaml
-npx github:<owner>/webseal validate sealed.yaml --private-key key.pem
-npx github:<owner>/webseal decrypt sealed.yaml --private-key key.pem
+npx github:indyjonesnl/webseal seal secret.yaml --public-key pub.pem > sealed.yaml
+npx github:indyjonesnl/webseal validate sealed.yaml --private-key key.pem
+npx github:indyjonesnl/webseal decrypt sealed.yaml --private-key key.pem
 ```
 
 - `seal` needs a public key (or certificate); default scope `strict`, override with `--scope strict|namespace-wide|cluster-wide`.
