@@ -31,6 +31,10 @@ export function init(root: Document): void {
   let pairToken = 0;
   let pairWarning = '';
   let notice = '';
+  let result = '';
+  let resultError = false;
+  let runToken = 0;
+  let lastDetected: Scope | null = null;
 
   const scope = (): Scope => (radios.find((r) => r.checked)?.value as Scope) ?? 'strict';
   const setStatus = (msg: string, isError = false) => {
@@ -48,8 +52,21 @@ export function init(root: Document): void {
       buttons[a].disabled = missing.length > 0;
       if (missing.length) needs.push(`${a[0].toUpperCase()}${a.slice(1)} needs: ${missing.join(', ')}`);
     }
-    const parts = [notice, pairWarning, ...(needs.length === ACTIONS.length ? needs : [])].filter(Boolean);
-    setStatus(parts.join('\n'), Boolean(pairWarning));
+    const parts = [result, notice, pairWarning, needs.join(' · ')].filter(Boolean);
+    setStatus(parts.join('\n'), resultError || Boolean(pairWarning));
+  }
+
+  function invalidate() {
+    runToken++;
+    output.value = '';
+    result = '';
+    resultError = false;
+  }
+
+  function setResult(msg: string, isError = false) {
+    result = msg;
+    resultError = isError;
+    refresh();
   }
 
   async function refreshPair() {
@@ -65,6 +82,7 @@ export function init(root: Document): void {
   }
 
   function onKeysChanged() {
+    invalidate();
     refresh();
     void refreshPair();
   }
@@ -72,26 +90,35 @@ export function init(root: Document): void {
   async function run(action: Action) {
     const s = state();
     if (requirements(action, s).missing.length) return refresh();
-    output.value = '';
+    invalidate();
+    const token = runToken;
+    refresh();
     try {
       if (action === 'seal') {
-        output.value = await seal({ yaml: input.value, publicKeyPem: s.publicKey, scope: scope() });
-        setStatus('Sealed.');
+        const out = await seal({ yaml: input.value, publicKeyPem: s.publicKey, scope: scope() });
+        if (token !== runToken) return;
+        output.value = out;
+        setResult('Sealed.');
       } else if (action === 'validate') {
         const r = await validate({ yaml: input.value, privateKeyPem: s.privateKey, scope: scope() });
+        if (token !== runToken) return;
         output.value = r.keys
           .map((k) => `${k.key}: ${k.ok ? 'OK' : 'FAILED'}${k.hint ? ` (${k.hint})` : ''}${k.decryptsUnder ? ` [decrypts under ${k.decryptsUnder}]` : ''}`)
           .join('\n');
-        setStatus(r.allOk ? 'All values validate.' : 'Some values failed to validate.', !r.allOk);
+        setResult(r.allOk ? 'All values validate.' : 'Some values failed to validate.', !r.allOk);
       } else {
-        output.value = await decrypt({ yaml: input.value, privateKeyPem: s.privateKey, scope: scope() });
-        setStatus('Decrypted.');
+        const out = await decrypt({ yaml: input.value, privateKeyPem: s.privateKey, scope: scope() });
+        if (token !== runToken) return;
+        output.value = out;
+        setResult('Decrypted.');
       }
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : 'Something went wrong.', true);
+      if (token !== runToken) return;
+      setResult(e instanceof Error ? e.message : 'Something went wrong.', true);
     }
   }
 
+  for (const r of radios) r.addEventListener('change', () => { invalidate(); refresh(); });
   for (const a of ACTIONS) buttons[a].addEventListener('click', () => void run(a));
 
   pub.addEventListener('input', () => {
@@ -101,7 +128,9 @@ export function init(root: Document): void {
   priv.addEventListener('input', onKeysChanged);
   input.addEventListener('input', () => {
     const detected = detectScope(input.value);
-    if (detected) for (const r of radios) r.checked = r.value === detected;
+    if (detected && detected !== lastDetected) for (const r of radios) r.checked = r.value === detected;
+    lastDetected = detected;
+    invalidate();
     refresh();
   });
 

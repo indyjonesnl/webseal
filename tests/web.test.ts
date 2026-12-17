@@ -68,7 +68,69 @@ describe('web page', () => {
     expect($('pub').value).toBe(pem);
     expect(() => boot('?pub=%25%25%25')).not.toThrow();
     expect($('pub').value).toBe('');
-    expect($('status').textContent).toMatch(/pub/);
+    expect($('status').textContent).toMatch(/not valid/);
+  });
+
+  it('explains every disabled button', () => {
+    boot();
+    fill('input', 'x: 1');
+    fill('pub', fx('pub-spki.pem'));
+    let s = $('status').textContent;
+    expect(s).toContain('Validate needs: private key');
+    expect(s).toContain('Decrypt needs: private key');
+    expect(s).not.toContain('Seal needs');
+    fill('pub', '');
+    fill('priv', fx('key-pkcs8.pem'));
+    s = $('status').textContent;
+    expect(s).toContain('Seal needs: public key');
+    expect(s).not.toContain('Validate needs');
+  });
+
+  it('clears output and result status when anything changes', async () => {
+    boot();
+    fill('pub', fx('pub-spki.pem'));
+    fill('input', fx('plain.secret.yaml'));
+    $('btn-seal').click();
+    await tick();
+    expect($('output').value).toContain('SealedSecret');
+    expect($('status').textContent).toContain('Sealed.');
+    fill('input', fx('plain.secret.yaml') + '\n');
+    expect($('output').value).toBe('');
+    expect($('status').textContent).not.toContain('Sealed.');
+    $('btn-seal').click();
+    await tick();
+    (document.querySelector('input[value=namespace-wide]') as HTMLInputElement).checked = true;
+    document.querySelector('input[value=namespace-wide]')!.dispatchEvent(new Event('change', { bubbles: true }));
+    expect($('output').value).toBe('');
+    expect($('status').textContent).not.toContain('Sealed.');
+  });
+
+  it('drops a result that completes after the user edited', async () => {
+    boot();
+    fill('pub', fx('pub-spki.pem'));
+    fill('input', fx('plain.secret.yaml'));
+    $('btn-seal').click();
+    fill('input', fx('plain.secret.yaml') + '\n');
+    await tick();
+    expect($('output').value).toBe('');
+    expect($('status').textContent).not.toContain('Sealed.');
+  });
+
+  it('keeps a manual scope choice across input edits and uses it', async () => {
+    boot();
+    fill('priv', fx('key-pkcs8.pem'));
+    const sealed = fx('cluster-wide.sealed.yaml');
+    fill('input', sealed);
+    expect(radio()).toBe('cluster-wide');
+    const strict = document.querySelector('input[value=strict]') as HTMLInputElement;
+    strict.checked = true;
+    strict.dispatchEvent(new Event('change', { bubbles: true }));
+    fill('input', sealed + '\n');
+    expect(radio()).toBe('strict');
+    $('btn-validate').click();
+    await tick();
+    expect($('output').value).toContain('decrypts under cluster-wide');
+    expect($('status').textContent).toMatch(/failed/i);
   });
 
   it('never leaks the private key into URL or storage', () => {
