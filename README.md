@@ -21,7 +21,9 @@ Pick one of three scopes (it is bound into the ciphertext, so it cannot be chang
 
 ## Bookmarking your public key
 
-Adding `?pub=<public key>` to the page URL pre-fills the public key. The page updates the URL as you paste a key, so you can bookmark it. Only the public key is ever stored there; never the private key or secret data.
+The page writes the `?pub=` parameter itself as you type or paste the public key, so just bookmark (or copy) the address bar URL; opening it later pre-fills the key. Only the public key is ever put there; never the private key or secret data.
+
+If you generate links by hand: the value must be the **base64url** encoding (RFC 4648, no padding) of the public key's PEM text. Raw PEM values are rejected ("not valid; ignoring it").
 
 ## Web page
 
