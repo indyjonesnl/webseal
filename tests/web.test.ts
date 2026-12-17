@@ -1,0 +1,124 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { init } from '../src/web/main';
+import { encodePub } from '../src/web/url';
+
+const fx = (n: string) => readFileSync(resolve(process.cwd(), 'tests/fixtures', n), 'utf8');
+const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
+const body = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>')).replace(/<script[\s\S]*?<\/script>/g, '');
+
+const $ = (id: string) => document.getElementById(id) as any;
+const fill = (id: string, v: string) => { $(id).value = v; $(id).dispatchEvent(new Event('input', { bubbles: true })); };
+const tick = () => new Promise((r) => setTimeout(r, 50));
+const radio = () => (document.querySelector('input[name=scope]:checked') as HTMLInputElement).value;
+
+function boot(search = '') {
+  document.body.innerHTML = body;
+  history.replaceState(null, '', '/' + search);
+  init(document);
+}
+
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
+
+describe('web page', () => {
+  it('index.html has CSP and no inline script/style', () => {
+    expect(html).toContain("connect-src 'none'");
+    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)/);
+    expect(html).not.toContain('<style');
+    expect(html).not.toMatch(/ style=/);
+  });
+
+  it('disables all buttons and names missing items with empty keys', () => {
+    boot();
+    for (const b of ['btn-seal', 'btn-validate', 'btn-decrypt']) expect($(b).disabled).toBe(true);
+    expect($('status').textContent).toContain('public key');
+    expect($('status').textContent).toContain('private key');
+    expect($('status').getAttribute('role')).toBe('alert');
+    expect($('output').readOnly).toBe(true);
+    expect(radio()).toBe('strict');
+  });
+
+  it('pub enables Seal only and updates location.search', () => {
+    boot();
+    fill('input', fx('plain.secret.yaml'));
+    fill('pub', fx('pub-spki.pem'));
+    expect($('btn-seal').disabled).toBe(false);
+    expect($('btn-validate').disabled).toBe(true);
+    expect($('btn-decrypt').disabled).toBe(true);
+    expect(location.search).toContain('pub=');
+    fill('pub', '');
+    expect(location.search).not.toContain('pub=');
+  });
+
+  it('priv enables Validate/Decrypt only once input is non-empty', () => {
+    boot();
+    fill('priv', fx('key-pkcs8.pem'));
+    expect($('btn-validate').disabled).toBe(true);
+    fill('input', 'x: 1');
+    expect($('btn-validate').disabled).toBe(false);
+    expect($('btn-decrypt').disabled).toBe(false);
+    expect($('btn-seal').disabled).toBe(true);
+  });
+
+  it('loads pub from the URL; malformed pub shows a message', () => {
+    const pem = fx('pub-spki.pem');
+    boot('?pub=' + encodePub(pem));
+    expect($('pub').value).toBe(pem);
+    expect(() => boot('?pub=%25%25%25')).not.toThrow();
+    expect($('pub').value).toBe('');
+    expect($('status').textContent).toMatch(/pub/);
+  });
+
+  it('never leaks the private key into URL or storage', () => {
+    boot();
+    const key = fx('key-pkcs8.pem');
+    fill('priv', key);
+    const body64 = key.split('\n')[1];
+    expect(location.href).not.toContain(body64);
+    expect(location.href).not.toContain(encodePub(key));
+    expect(JSON.stringify({ ...localStorage })).not.toContain(body64);
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain(body64);
+  });
+
+  it('auto-selects scope from a pasted SealedSecret and lets the user change it', () => {
+    boot();
+    fill('input', fx('cluster-wide.sealed.yaml'));
+    expect(radio()).toBe('cluster-wide');
+    const ns = document.querySelector('input[value=namespace-wide]') as HTMLInputElement;
+    ns.checked = true;
+    expect(radio()).toBe('namespace-wide');
+  });
+
+  it('seals, validates (no values) and decrypts', async () => {
+    boot();
+    fill('pub', fx('pub-spki.pem'));
+    fill('priv', fx('key-pkcs8.pem'));
+    fill('input', fx('plain.secret.yaml'));
+    await tick();
+    $('btn-seal').click();
+    await tick();
+    const sealed = $('output').value;
+    expect(sealed).toContain('SealedSecret');
+    fill('input', sealed);
+    $('btn-validate').click();
+    await tick();
+    expect($('output').value).toMatch(/password: OK/);
+    expect($('output').value).not.toContain('s3cr3t!');
+    $('btn-decrypt').click();
+    await tick();
+    expect($('output').value).toContain('kind: Secret');
+  });
+
+  it('warns when the keys are a mismatched pair', async () => {
+    boot();
+    const kp = await crypto.subtle.generateKey(
+      { name: 'RSA-OAEP', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt']);
+    const der = new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey));
+    fill('pub', fx('pub-spki.pem'));
+    fill('priv', `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...der))}\n-----END PRIVATE KEY-----\n`);
+    await tick();
+    expect($('status').textContent).toMatch(/do not belong together/);
+  });
+});

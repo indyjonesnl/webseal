@@ -1,5 +1,47 @@
 <!doctype html>
 <html lang="en">
-  <head><meta charset="utf-8" /><title>webseal</title></head>
-  <body><div id="app"></div></body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'" />
+    <title>webseal</title>
+    <link rel="stylesheet" href="./src/web/style.css" />
+    <script type="module" src="./src/web/entry.ts"></script>
+  </head>
+  <body>
+    <main>
+      <h1>webseal</h1>
+      <p class="lead">Seal, validate and decrypt Kubernetes SealedSecrets entirely in your browser. Nothing is sent anywhere.</p>
+
+      <label for="pub">Public key or certificate (PEM)</label>
+      <textarea id="pub" rows="5" spellcheck="false" autocomplete="off" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+
+      <label for="priv">Private key (PEM) — only needed to validate or decrypt; never stored or put in the URL</label>
+      <textarea id="priv" rows="5" spellcheck="false" autocomplete="off" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+
+      <fieldset>
+        <legend>Scope</legend>
+        <label class="radio"><input type="radio" name="scope" value="strict" checked /> strict
+          <span class="hint">safest: bound to namespace and name</span></label>
+        <label class="radio"><input type="radio" name="scope" value="namespace-wide" /> namespace-wide
+          <span class="hint">less strict: name may change within the namespace</span></label>
+        <label class="radio"><input type="radio" name="scope" value="cluster-wide" /> cluster-wide
+          <span class="hint">least safe: can be used in any namespace under any name</span></label>
+      </fieldset>
+
+      <label for="input">Input (Secret to seal, or SealedSecret to validate/decrypt)</label>
+      <textarea id="input" rows="12" spellcheck="false" autocomplete="off"></textarea>
+
+      <div class="actions">
+        <button id="btn-seal" type="button">Seal</button>
+        <button id="btn-validate" type="button">Validate</button>
+        <button id="btn-decrypt" type="button">Decrypt</button>
+      </div>
+
+      <div id="status" role="alert"></div>
+
+      <label for="output">Output</label>
+      <textarea id="output" rows="12" readonly spellcheck="false"></textarea>
+    </main>
+  </body>
 </html>
