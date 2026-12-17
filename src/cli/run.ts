@@ -71,7 +71,7 @@ export async function run(argv: string[], env: Record<string, string | undefined
       try {
         return await io.readFile(p);
       } catch {
-        throw new WebsealError(`Cannot read ${what} file: ${p}`, 'USAGE');
+        throw new WebsealError(what === 'input' ? `Cannot read input file: ${p}` : `Cannot read ${what} file`, 'USAGE');
       }
     };
     const loadKey = async (flag: string | undefined, envVal: string | undefined, what: string): Promise<string> => {
@@ -83,8 +83,10 @@ export async function run(argv: string[], env: Record<string, string | undefined
     const wantPublic = a.command === 'seal';
     const publicKey = wantPublic ? await loadKey(a.publicKey, env.WEBSEAL_PUBLIC_KEY, 'public key') : '';
     const privateKey = wantPublic ? '' : await loadKey(a.privateKey, env.WEBSEAL_PRIVATE_KEY, 'private key');
-    const input = a.file && a.file !== '-' ? await readFileSafe(a.file, 'input') : await io.stdin();
+    const keyMissing = requirements(a.command, { publicKey, privateKey, input: 'x' }).missing;
+    if (keyMissing.length) throw new WebsealError(`Missing ${keyMissing.join(', ')}`, 'USAGE');
 
+    const input = a.file && a.file !== '-' ? await readFileSafe(a.file, 'input') : await io.stdin();
     const { missing } = requirements(a.command, { publicKey, privateKey, input });
     if (missing.length) throw new WebsealError(`Missing ${missing.join(', ')}`, 'USAGE');
 
