@@ -132,7 +132,7 @@ export async function decrypt(input: { yaml: string; privateKeyPem: string; scop
   const stringData: Record<string, string> = {};
   const data: Record<string, string> = {};
   const failed: string[] = [];
-  const dec = new TextDecoder('utf-8', { fatal: true });
+  const dec = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   for (const [key, b64] of p.encrypted) {
     const pt = await tryUnseal(priv, p, scope, b64);
     if (!pt) {

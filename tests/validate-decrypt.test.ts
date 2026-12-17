@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { validate, decrypt } from '../src/core/actions';
+import { seal, validate, decrypt } from '../src/core/actions';
 import { WebsealError } from '../src/core/errors';
 import type { Scope } from '../src/core/scope';
 
@@ -71,6 +71,14 @@ describe('decrypt', () => {
     expect(o.type).toBe('Opaque');
     expect(o.stringData).toEqual({ username: 'admin', password: 's3cr3t!' });
     expect(o.data).toEqual({ blob: '/+8A' });
+  });
+
+  it('preserves a leading UTF-8 BOM in stringData', async () => {
+    const y = 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: s\n  namespace: n\ndata:\n  k: 77u/eA==\n';
+    const sealed = await seal({ yaml: y, publicKeyPem: fx('cert.pem'), scope: 'strict' });
+    const o = parse(await decrypt({ yaml: sealed, privateKeyPem: priv }));
+    expect(o.stringData.k.charCodeAt(0)).toBe(0xfeff);
+    expect(o.stringData.k).toBe('\u{feff}x');
   });
 
   it('wide scopes decrypt too', async () => {
