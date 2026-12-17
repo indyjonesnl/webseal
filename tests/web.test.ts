@@ -35,7 +35,7 @@ describe('web page', () => {
     for (const b of ['btn-seal', 'btn-validate', 'btn-decrypt']) expect($(b).disabled).toBe(true);
     expect($('status').textContent).toContain('public key');
     expect($('status').textContent).toContain('private key');
-    expect($('status').getAttribute('role')).toBe('alert');
+    expect($('status').getAttribute('role')).toBe('status');
     expect($('output').readOnly).toBe(true);
     expect(radio()).toBe('strict');
   });
@@ -131,6 +131,28 @@ describe('web page', () => {
     await tick();
     expect($('output').value).toContain('decrypts under cluster-wide');
     expect($('status').textContent).toMatch(/failed/i);
+  });
+
+  it('a private key pasted into the public-key box never reaches the URL', () => {
+    boot();
+    const key = fx('key-pkcs8.pem');
+    fill('pub', fx('pub-spki.pem'));
+    expect(location.search).toContain('pub=');
+    fill('pub', key);
+    expect(location.search).not.toContain('pub');
+    expect(location.href).not.toContain(encodePub(key));
+    expect($('status').textContent).toContain('That looks like a private key — it was not added to the URL. Use the private key field.');
+    fill('pub', fx('pub-spki.pem'));
+    expect(location.search).toContain('pub=');
+    expect($('status').textContent).not.toContain('looks like a private key');
+  });
+
+  it('page scope auto-detect ignores template annotations', () => {
+    boot();
+    const y = fx('strict.sealed.yaml').replace('  template:\n    metadata:\n', '  template:\n    metadata:\n      annotations:\n        sealedsecrets.bitnami.com/cluster-wide: "true"\n');
+    expect(y).toContain('cluster-wide');
+    fill('input', y);
+    expect(radio()).toBe('strict');
   });
 
   it('never leaks the private key into URL or storage', () => {

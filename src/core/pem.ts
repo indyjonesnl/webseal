@@ -36,7 +36,13 @@ export async function importPublicKey(pem: string): Promise<CryptoKey> {
   }
 }
 
+const PASSPHRASE_MSG =
+  'Encrypted private keys are not supported; remove the passphrase first (e.g. openssl pkey -in key.pem -out plain.pem)';
+
 export async function importPrivateKey(pem: string): Promise<CryptoKey> {
+  if (/-----BEGIN [A-Z ]*PRIVATE KEY-----\s*Proc-Type:\s*4,\s*ENCRYPTED/.test(pem)) {
+    throw new WebsealError(PASSPHRASE_MSG, 'USAGE');
+  }
   const blocks = decodePemBlocks(pem);
   const block = blocks.find((b) =>
     ['RSA PRIVATE KEY', 'PRIVATE KEY', 'ENCRYPTED PRIVATE KEY'].includes(b.label),
@@ -45,10 +51,7 @@ export async function importPrivateKey(pem: string): Promise<CryptoKey> {
     throw new WebsealError('No RSA PRIVATE KEY or PRIVATE KEY PEM block found', 'USAGE');
   }
   if (block.label === 'ENCRYPTED PRIVATE KEY') {
-    throw new WebsealError(
-      'Encrypted private keys are not supported; remove the passphrase first (e.g. openssl pkey -in key.pem -out plain.pem)',
-      'USAGE',
-    );
+    throw new WebsealError(PASSPHRASE_MSG, 'USAGE');
   }
   try {
     const pkcs8 = block.label === 'RSA PRIVATE KEY' ? wrapPkcs1AsPkcs8(block.der) : block.der;

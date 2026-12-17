@@ -27,6 +27,14 @@ export function scopeFromAnnotations(a?: Record<string, string>): Scope {
   return 'strict';
 }
 
+export const SCOPE_ANNOTATION_KEYS = [NS_ANNOTATION, CLUSTER_ANNOTATION];
+
+/** Copy of the annotations without the scope-selecting keys (nothing is returned when none remain). */
+export function withoutScopeAnnotations(a: Record<string, string> | undefined): Record<string, string> | undefined {
+  const rest = Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !SCOPE_ANNOTATION_KEYS.includes(k)));
+  return Object.keys(rest).length ? rest : undefined;
+}
+
 export function annotationsForScope(scope: Scope): Record<string, string> {
   if (scope === 'cluster-wide') return { [CLUSTER_ANNOTATION]: 'true' };
   if (scope === 'namespace-wide') return { [NS_ANNOTATION]: 'true' };

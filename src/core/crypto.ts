@@ -43,6 +43,10 @@ export async function unsealValue(priv: CryptoKey, b64: string, label: Uint8Arra
     const rsaCt = data.subarray(2, 2 + rsaLen);
     const aesCt = data.subarray(2 + rsaLen);
     const rawKey = new Uint8Array(await crypto.subtle.decrypt(oaep(label), priv, bs(rsaCt)));
+    if (rawKey.length !== 32) {
+      rawKey.fill(0);
+      throw fail();
+    }
     const aesKey = await crypto.subtle.importKey('raw', bs(rawKey), 'AES-GCM', false, ['decrypt']);
     rawKey.fill(0);
     return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bs(ZERO_NONCE) }, aesKey, bs(aesCt)));

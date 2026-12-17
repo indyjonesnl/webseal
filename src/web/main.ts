@@ -1,14 +1,14 @@
 import { seal, validate, decrypt, requirements, checkPair, type Action } from '../core/actions';
 import { scopeFromAnnotations, type Scope } from '../core/scope';
 import { parseSingleResource } from '../core/secret';
-import { readPubFromUrl, writePubToUrl } from './url';
+import { PRIVATE_KEY_RE, readPubFromUrl, writePubToUrl } from './url';
 
 const ACTIONS: Action[] = ['seal', 'validate', 'decrypt'];
 
 function detectScope(yaml: string): Scope | null {
   try {
     const res = parseSingleResource(yaml, 'SealedSecret');
-    return scopeFromAnnotations(res?.metadata?.annotations ?? res?.spec?.template?.metadata?.annotations);
+    return scopeFromAnnotations(res?.metadata?.annotations);
   } catch {
     return null;
   }
@@ -31,6 +31,7 @@ export function init(root: Document): void {
   let pairToken = 0;
   let pairWarning = '';
   let notice = '';
+  let privInPubWarning = '';
   let result = '';
   let resultError = false;
   let runToken = 0;
@@ -52,8 +53,8 @@ export function init(root: Document): void {
       buttons[a].disabled = missing.length > 0;
       if (missing.length) needs.push(`${a[0].toUpperCase()}${a.slice(1)} needs: ${missing.join(', ')}`);
     }
-    const parts = [result, notice, pairWarning, needs.join(' · ')].filter(Boolean);
-    setStatus(parts.join('\n'), resultError || Boolean(pairWarning));
+    const parts = [result, notice, privInPubWarning, pairWarning, needs.join(' · ')].filter(Boolean);
+    setStatus(parts.join('\n'), resultError || Boolean(pairWarning) || Boolean(privInPubWarning));
   }
 
   function invalidate() {
@@ -123,6 +124,9 @@ export function init(root: Document): void {
 
   pub.addEventListener('input', () => {
     writePubToUrl(pub.value);
+    privInPubWarning = PRIVATE_KEY_RE.test(pub.value)
+      ? 'That looks like a private key — it was not added to the URL. Use the private key field.'
+      : '';
     onKeysChanged();
   });
   priv.addEventListener('input', onKeysChanged);

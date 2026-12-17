@@ -27,9 +27,11 @@ export function readPubFromUrl(loc: Location): { pem?: string; error?: string } 
   return { pem };
 }
 
+export const PRIVATE_KEY_RE = /PRIVATE KEY/;
+
 export function writePubToUrl(pem: string): void {
   const url = new URL(location.href);
-  if (pem.trim()) url.searchParams.set(PARAM, encodePub(pem.trim()));
+  if (pem.trim() && !PRIVATE_KEY_RE.test(pem)) url.searchParams.set(PARAM, encodePub(pem.trim()));
   else url.searchParams.delete(PARAM);
   history.replaceState(null, '', url);
 }

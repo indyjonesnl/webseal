@@ -44,6 +44,7 @@ function parseArgs(argv: string[]): Args {
   };
   for (let i = 0; i < rest.length; i++) {
     const t = rest[i];
+    if (t.includes('-----BEGIN')) throw new UsageError('Arguments must be file paths or flags, not key material');
     if (t === '--json') a.json = true;
     else if (t === '--public-key' || t === '--private-key') {
       const v = takeValue(t, i++);
