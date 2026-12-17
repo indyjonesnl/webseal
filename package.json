@@ -1,0 +1,27 @@
+{
+  "name": "webseal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "webseal": "dist-cli/cli.js"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:cli": "esbuild src/cli/cli.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-cli/cli.js",
+    "test": "vitest run",
+    "prepare": "npm run build:cli"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "jsdom": "^29.1.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
