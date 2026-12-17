@@ -1,0 +1,16 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: mysecret
+  namespace: team-a
+spec:
+  encryptedData:
+    blob: AQCPGaiKpRLpQM2pmf9Mfu3HEFKlVZWSaKi0gjwGjZyuP3OTQrkbH3cDaL2peyW0HFNpUIr21U/UgGzLIm/17sk0QnjhV6nLFZaLFS9y0cfnItGBAW4wpzPsjbvb3YPk9UIngOBHO7eKa90mK5/ujnBkTC3mBvufRXiK1ufiCNYWfpmlcPYR9AwKBh+XFmscYcaL7RD0SXyKxNFwcrfz6iO+1JAX5NV36qhOWw+GOVvh3RwfcrWF86pPGJ6QK1hv3AkDWj76gazfYcfBT3glBXPEBMGLsQAp6RsRs/ipRqVKWQGnOXla0qAem+B5Dq4Jj0bzDbsdVUO7gdDI+oGP4qztfr28GjOzjsE3nssHs5gJj2NmaA==
+    password: AQCl4lOUEHd2AcBmUHSaenL8U7gYOw06se2R5m1E4XCei+KH9ZoBpECaFmpSB4hCEeK9X7ztXeSbtt7d5+BdCd+CRdVtAPy4BLGSdHbY/wQLGVfWa0fKAvOxPAr3r8f8NEQ2PyJuQMnOwW6UYCf0QtUJO/NDBTjGVum7T3D2/e521PGZ3p7ufbtJ+c6J5RUknF586LrprkoE8MR+SxTeEd9WeX5y0p9dUCk9Mr/3sw5oZt+KRVf+P4zN85aLaJQDA1FaP0GX2i+BF58ustV/8zvT5KW3wrpFYz44Uzx8zuTmFGxFGDbrrxa7B1kteFiJ8akC6GSfwQbSMqQLPfi2UMOTHKvT+8JPfLKwLFvJRlCf9AxUmFX1KJY=
+    username: AQAv8pZPaYmtiBe6+3jixPtSyamZxuPPFWusmekaytfeO06EE2c8UGg5GVjii9bvxVOtILYe17CS/AKmVyAESxoGy31wljtbtx7v4PyLaZ67f0u+NIAMsIwx9kZSUUKaNPfIZVTJJ8u3wMlvqEdu3qFxI31c7qq1TultNojkY2/ayajtxhWeBlXBB9fZyNeG6Q8UWiPz+kdo1DIOKJEHpyFqb9oiDgUq5kJ2nNCySY7Lz3AzAZ19YjbSHjTdOCqkQsnCod+5BX5iV1IjoxYjsfjDFGliqln+xezAClRYOL5uM9buaJDUKX26akVfWwtcXlDTxFBEzB73o29c81sk6gyijkQHRfVi1hTZaftJ9UdCo2jsHuNi
+  template:
+    metadata:
+      name: mysecret
+      namespace: team-a
+    type: Opaque

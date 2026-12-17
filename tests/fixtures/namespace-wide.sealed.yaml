@@ -1,0 +1,20 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  annotations:
+    sealedsecrets.bitnami.com/namespace-wide: "true"
+  name: mysecret
+  namespace: team-a
+spec:
+  encryptedData:
+    blob: AQB8fIT5FyrlmrXwLVq+gcELBvEZ1ivYTxQ8RFwe0UIx48XKINZq6RGRgPG3yiZsi3TxJ9tKPvZRzjoR1PI/RLi7gp/zhT4qNy2UM+yGXH6Cxo0YqKt2OLxGlM13g07zQp7MX/DBqLSYefqTrw45qzFPErCVrY33sn3lKEHzNRAAcUO5OQrS3q9NM141u5C/QVzRKlPDd+ya8ShSt7i6WTwRXsmpd/iGGosHcez28iV3Rd/BkIumCrpL6FBfqjFCZ4/qNj/08d/xcKxAidU92wIR+sF5l4TA4ixbfRHveUh/yauudDDk58Zz6oL33BW4rIqNr3RKdU/etqc9mYJCBmjG/d05210Txlpg+MoGOy7iu1HAJA==
+    password: AQBynEgzZaM8mIHLgL/7Dfut4zhfpXe2gs/FBAucZHmzW7sUx74ku41aylT1NYHVEWB4A8FpG4tqvwyT74Vcf90NKzXm1ZIYHe3JRQ6TM2wl6vV6RLJGO3ANHIwvo0LLCZp0HL/g9qpMOvvlJ8jIv5qFw4/D+/OFtPkCtWHQ5sHxP5KRU5RYRHPvOkRd60W13g5lwBiD59LPZr7TIrc9fES/feg+EranOSPHrR7jpFZPXamDJ3LwVT9A+BugPNHGfSQkTrHfshstYvJ7Lb7//dR3dcjzfXsRBo5pnhGCFnv0HlP6zvxp1Oj4GaqNQVurrFVJ6LK8gnNbIQvBMb5f8Gip6q7OjWSnjcVxvQIlwEVDoF+/j8sA5qM=
+    username: AQB1FFp30p9agbMvoUvqKM5UP/kjAHjOjsk/hi0u3dW1qvDmJEzJNWuC9ODlT1edoUcIoRZSD5+8NWev6s2AQOLzCdeCp1EN7fx03OHmwwDF0ukqd05OFbnuQ4jG7FLkFOYBcL6SoSS9wSV6KNnHFOvF3MajSjblDDnPDD3/MT0mYJpK3MP57UMCLchm7+ZUSht/lIrl48MiauX4YwavAKsIML8b7wRKedyL84Gpf2naeIV6gq1N8tHA4Cznh16D4SZOJBXwQS5DL+xWBfZeVrEwuI3Kq3oZ5vpCGpFAI43jw1FPhx/9T9+dqsMRVc22++xslxZbrUD2kyLoehR1NNvz4qxRLc5cqBMmdtV7g/005JslSudQ
+  template:
+    metadata:
+      annotations:
+        sealedsecrets.bitnami.com/namespace-wide: "true"
+      name: mysecret
+      namespace: team-a
+    type: Opaque

@@ -1,0 +1,20 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  annotations:
+    sealedsecrets.bitnami.com/cluster-wide: "true"
+  name: mysecret
+  namespace: team-a
+spec:
+  encryptedData:
+    blob: AQA5Fhqa8Rv5xPmzS/NxzBktrSXJj7PWLVFNjfN6jQojfhUIoc7pKXw+60QHnKdE4B/V0bATpxpg3ib0kDcZgimuOspqVCVFzQejPpedAd1Pv4vQYrTHn5yh1Fowi7WUWnvgtWpKjxsnUOQZTTG9YWKtY7rCVz6jN0UfDP5rR7S8WBRHKG1iy9QdKfx3Zjz01WUGI2l/5fPTrYc5WojBtNsJxxeik3Dy6XBaSzpQzpokO+Oz23HJ+MiSVhLChPlpZHvjgWK959xb7u8SUbcOJtE2mbFunt32t1GF1BS/mcErn7BYPWVYX4hsuTzZ4LUikZnfSRT0rRH4eJdpdKF6F5mveTugnQyZ6PseSECXy8M6FVrpDg==
+    password: AQCqP5IpzLBSjnEKiKQLjF3ov9lgMbxqBLy9w6VDnp8MpkRb9OjOXhegMP1h+qqocDIRiElkgWdvsiMCDc3H3dXS3AV8Ts+4SnYHm0Y/2Y9eu8S/pujbH4i+lv1tAWo76hOJLby1C276xk0V8C+f8DZ6YCdToN+6vm8iD9P1okfWA34A8QcsisqS2dtfqphDMKpgPF5KdA7Igj8Sgne9QQ6ULpSuOIlixYIBEEVu+HWmgNyMWcV9V+wPQ7/EoKfKVyBMX/NAb3V7faC4+CunWM6TE0ibzF9Qwm+8WrwFo4ZkhjaBN+6TUvYeKbic2CdBdeP37cTbsLyPVa46r7WI9nq2wQ5OLaYMIaockzWbLLgMQd2Vt/te4a4=
+    username: AQBAw8iZ167M4BNLmD+AAkdXEJTdvT6d3dFeotHD6l1/IRpEA/AQMLRZUEEC18KMAUoyy7kOzy5KHnJZulUCUrX87qegl7qchLFcc44MRxPAQyfYLuvsNDYykKzpfptliksJL9e1lJgB0F8l0QzGP+LhvqlBagrOzKtG8OomsNrUy68Kh27JNqVpyemKOkNxk4v9zGQFLBSXxDVmCS+YyZ2eBxdopFJQSXw0ThjudDEIbRj3kVZhm/0Wse44Gp63q7i6HBebH70otTMI+dRF61zA34LGhJgq8pUV4uL7OAXGL9yy6Lp0W0QrwUpBv17JisDaiTA7n0/vnJVq+q6J9Ssx+d1EbL1BiBOapLO5K4wZ2G4C/LoY
+  template:
+    metadata:
+      annotations:
+        sealedsecrets.bitnami.com/cluster-wide: "true"
+      name: mysecret
+      namespace: team-a
+    type: Opaque
