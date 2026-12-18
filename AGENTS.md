@@ -2,6 +2,8 @@
 
 ## Commands
 
+- Live demo (throwaway keys generated in the visitor's tab): https://indyjonesnl.github.io/webseal/?demo
+
 - `npm ci` install (also builds the CLI via `prepare`)
 - `npm test` run tests
 - `npm run build` build web page to `dist/`
