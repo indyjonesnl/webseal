@@ -2,7 +2,7 @@ import { seal, validate, decrypt, requirements, checkPair, type Action } from '.
 import { scopeFromAnnotations, type Scope } from '../core/scope';
 import { parseSingleResource } from '../core/secret';
 import { parseAllDocuments } from 'yaml';
-import { PRIVATE_KEY_RE, isValidNamespace, readNsFromUrl, readPubFromUrl, writeNsToUrl, writePubToUrl } from './url';
+import { PRIVATE_KEY_RE, clearDemoParamInUrl, isValidNamespace, readNsFromUrl, readPubFromUrl, writeNsToUrl, writePubToUrl } from './url';
 import { exampleSecret } from './example';
 import { generateDemoKeys } from './demo';
 
@@ -164,6 +164,8 @@ export function init(root: Document): void {
       return;
     }
     const token = ++demoToken;
+    notice = '';
+    for (const r of radios) r.checked = r.value === 'strict';
     setResult('Generating demo keys…');
     try {
       const keys = await generateDemoKeys();
@@ -205,6 +207,7 @@ export function init(root: Document): void {
     demoPriv = '';
     revokeBlobs();
     hideDemoUi();
+    clearDemoParamInUrl();
     privInPubWarning = '';
     onKeysChanged();
   }
@@ -219,6 +222,7 @@ export function init(root: Document): void {
 
   function clearDemoState(): void {
     demoToken++; // also cancels a first generation that has not finished yet
+    clearDemoParamInUrl();
     if (!demoActive) return;
     revokeBlobs();
     hideDemoUi();
@@ -257,6 +261,9 @@ export function init(root: Document): void {
     const detected = detectScope(input.value);
     if (detected && detected !== lastDetected) for (const r of radios) r.checked = r.value === detected;
     lastDetected = detected;
+    // the follow-up buttons would overwrite what the user just typed
+    demoNext.hidden = true;
+    demoSealed = '';
     invalidate();
     refresh();
     const ns = namespaceOf(input.value);

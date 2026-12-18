@@ -56,6 +56,10 @@ export function readPubFromUrl(loc: Location): { pem?: string; error?: string } 
   return { pem };
 }
 
+export function clearDemoParamInUrl(): void {
+  setParam('demo', null);
+}
+
 export const PRIVATE_KEY_RE = /PRIVATE KEY/;
 
 export function writePubToUrl(pem: string): void {

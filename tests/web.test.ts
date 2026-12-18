@@ -28,6 +28,15 @@ function boot(search = '') {
   init(document);
 }
 
+const waitFor = async (cond: () => boolean, ms = 8000) => {
+  const end = Date.now() + ms;
+  while (!cond()) {
+    if (Date.now() > end) throw new Error('timeout waiting for condition');
+    await new Promise((r) => setTimeout(r, 20));
+  }
+};
+const sealed = () => $('output').value.includes('kind: SealedSecret');
+
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
 describe('web page', () => {
@@ -101,14 +110,13 @@ describe('web page', () => {
     fill('pub', fx('pub-spki.pem'));
     fill('input', fx('plain.secret.yaml'));
     $('btn-seal').click();
-    await tick();
-    expect($('output').value).toContain('SealedSecret');
+    await waitFor(() => /SealedSecret/.test($('output').value));
     expect($('status').textContent).toContain('Sealed.');
     fill('input', fx('plain.secret.yaml') + '\n');
     expect($('output').value).toBe('');
     expect($('status').textContent).not.toContain('Sealed.');
     $('btn-seal').click();
-    await tick();
+    await waitFor(() => /SealedSecret/.test($('output').value));
     (document.querySelector('input[value=namespace-wide]') as HTMLInputElement).checked = true;
     document.querySelector('input[value=namespace-wide]')!.dispatchEvent(new Event('change', { bubbles: true }));
     expect($('output').value).toBe('');
@@ -120,8 +128,11 @@ describe('web page', () => {
     fill('pub', fx('pub-spki.pem'));
     fill('input', fx('plain.secret.yaml'));
     $('btn-seal').click();
+    const pending = vi.spyOn(crypto.subtle, 'encrypt');
     fill('input', fx('plain.secret.yaml') + '\n');
-    await tick();
+    await waitFor(() => pending.mock.settledResults.length > 0 && pending.mock.settledResults.every((r) => r.type !== 'incomplete'));
+    pending.mockRestore();
+    await Promise.resolve();
     expect($('output').value).toBe('');
     expect($('status').textContent).not.toContain('Sealed.');
   });
@@ -138,7 +149,7 @@ describe('web page', () => {
     fill('input', sealed + '\n');
     expect(radio()).toBe('strict');
     $('btn-validate').click();
-    await tick();
+    await waitFor(() => /decrypts under cluster-wide/.test($('output').value));
     expect($('output').value).toContain('decrypts under cluster-wide');
     expect($('status').textContent).toMatch(/failed/i);
   });
@@ -190,19 +201,15 @@ describe('web page', () => {
     fill('pub', fx('pub-spki.pem'));
     fill('priv', fx('key-pkcs8.pem'));
     fill('input', fx('plain.secret.yaml'));
-    await tick();
     $('btn-seal').click();
-    await tick();
-    const sealed = $('output').value;
-    expect(sealed).toContain('SealedSecret');
-    fill('input', sealed);
+    await waitFor(() => /SealedSecret/.test($('output').value));
+    const sealedYaml = $('output').value;
+    fill('input', sealedYaml);
     $('btn-validate').click();
-    await tick();
-    expect($('output').value).toMatch(/password: OK/);
+    await waitFor(() => /password: OK/.test($('output').value));
     expect($('output').value).not.toContain('s3cr3t!');
     $('btn-decrypt').click();
-    await tick();
-    expect($('output').value).toContain('kind: Secret');
+    await waitFor(() => /^kind: Secret$/m.test($('output').value));
   });
 
   it('warns when the keys are a mismatched pair', async () => {
@@ -212,7 +219,7 @@ describe('web page', () => {
     const der = new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey));
     fill('pub', fx('pub-spki.pem'));
     fill('priv', `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...der))}\n-----END PRIVATE KEY-----\n`);
-    await tick();
+    await waitFor(() => /do not belong together/.test($('status').textContent));
     expect($('status').textContent).toMatch(/do not belong together/);
   });
 
@@ -292,7 +299,7 @@ describe('web page', () => {
     boot();
     fill('pub', fx('pub-spki.pem'));
     $('btn-seal').click();
-    await tick();
+    await waitFor(() => /SealedSecret/.test($('output').value));
     const out = $('output').value;
     expect(out).toContain('kind: SealedSecret');
     expect(out).toContain('namespace: default');
@@ -315,8 +322,7 @@ describe('web page', () => {
     boot();
     fill('pub', fx('pub-spki.pem'));
     $('btn-seal').click();
-    await tick();
-    expect($('output').value).toContain('SealedSecret');
+    await waitFor(() => /SealedSecret/.test($('output').value));
     const spy = vi.spyOn(history, 'replaceState').mockImplementation(() => { throw new DOMException('x', 'SecurityError'); });
     expect(() => fill('input', exampleSecret('new-ns'))).not.toThrow();
     expect($('output').value).toBe('');
@@ -326,15 +332,6 @@ describe('web page', () => {
 });
 
 describe('demo', () => {
-  const waitFor = async (cond: () => boolean, ms = 8000) => {
-    const end = Date.now() + ms;
-    while (!cond()) {
-      if (Date.now() > end) throw new Error('timeout waiting for condition');
-      await new Promise((r) => setTimeout(r, 20));
-    }
-  };
-  const sealed = () => $('output').value.includes('kind: SealedSecret');
-
   beforeEach(() => {
     (URL as any).createObjectURL = vi.fn(() => 'blob:demo');
     (URL as any).revokeObjectURL = vi.fn();
@@ -401,8 +398,10 @@ describe('demo', () => {
       expect(location.search).toContain('demo');
     }
     for (const q of ['?demo=0', '?demo=false', '']) {
+      vi.mocked(demoMod.generateDemoKeys).mockClear();
       boot(q);
       await tick();
+      expect(demoMod.generateDemoKeys).not.toHaveBeenCalled();
       expect($('demo-banner').hidden).toBe(true);
       expect($('pub').value).toBe('');
     }
@@ -448,7 +447,7 @@ describe('demo', () => {
     $('btn-demo').click();
     $('btn-demo').click();
     res2(k2);
-    await waitFor(sealed);
+    await waitFor(() => !$('demo-next').hidden);
     res1(k1);
     await tick();
     expect($('pub').value).toBe(k2.publicKeyPem);
@@ -493,6 +492,80 @@ describe('demo', () => {
     }
   });
 
+  it('?demo then a manual #pub edit removes the demo param and keeps the typed pub as ?pub=', async () => {
+    boot('?demo&ns=team-a');
+    await waitFor(() => !$('demo-next').hidden);
+    expect(new URLSearchParams(location.search).has('demo')).toBe(true);
+    fill('pub', fx('pub-spki.pem'));
+    const p = new URLSearchParams(location.search);
+    expect(p.has('demo')).toBe(false);
+    expect(p.get('pub')).toBe(encodePub(fx('pub-spki.pem').trim()));
+    expect(p.get('ns')).toBe('team-a');
+  });
+
+  it('a manual #priv edit removes the demo param; Clear demo removes it too', async () => {
+    boot('?demo');
+    await waitFor(() => !$('demo-next').hidden);
+    fill('priv', 'x');
+    expect(new URLSearchParams(location.search).has('demo')).toBe(false);
+    boot('?demo');
+    await waitFor(() => !$('demo-next').hidden);
+    $('btn-clear-demo').click();
+    expect(new URLSearchParams(location.search).has('demo')).toBe(false);
+  });
+
+  it('re-running the demo keeps the demo param', async () => {
+    boot('?demo');
+    await waitFor(() => !$('demo-next').hidden);
+    $('btn-demo').click();
+    await waitFor(() => !$('demo-next').hidden);
+    expect(new URLSearchParams(location.search).has('demo')).toBe(true);
+  });
+
+  it('editing #input by hand hides #demo-next; a new demo click shows it again', async () => {
+    boot();
+    $('btn-demo').click();
+    await waitFor(() => !$('demo-next').hidden);
+    fill('input', 'my: typing\n');
+    expect($('demo-next').hidden).toBe(true);
+    expect($('demo-banner').hidden).toBe(false);
+    $('btn-demo-validate').click();
+    await tick();
+    expect($('input').value).toBe('my: typing\n');
+    $('btn-demo').click();
+    await waitFor(() => !$('demo-next').hidden);
+    expect(sealed()).toBe(true);
+  });
+
+  it('starting the demo resets the scope to strict and drops the stale URL notice', async () => {
+    boot('?pub=%25%25%25');
+    expect($('status').textContent).toMatch(/pub parameter/);
+    const cw = document.querySelector('input[value=cluster-wide]') as HTMLInputElement;
+    cw.checked = true;
+    cw.dispatchEvent(new Event('change', { bubbles: true }));
+    $('btn-demo').click();
+    await waitFor(() => !$('demo-next').hidden);
+    expect(radio()).toBe('strict');
+    expect($('status').textContent).not.toMatch(/pub parameter/);
+    expect($('output').value).not.toContain('cluster-wide');
+  });
+
+  it('the download links carry the demo public and private key PEMs', async () => {
+    const blobs: Blob[] = [];
+    (URL as any).createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:demo'; });
+    boot();
+    $('btn-demo').click();
+    await waitFor(() => !$('demo-next').hidden);
+    expect(blobs).toHaveLength(2);
+    const texts = await Promise.all(blobs.map((b) => b.text()));
+    const links = ['link-demo-public', 'link-demo-private'];
+    expect(texts[0]).toContain('BEGIN PUBLIC KEY');
+    expect(texts[1]).toContain('BEGIN PRIVATE KEY');
+    expect(texts[0]).toBe($('pub').value);
+    expect(texts[1]).toBe($('priv').value);
+    expect(links.map((l) => $(l).getAttribute('download'))).toEqual(['webseal-demo-public.pem', 'webseal-demo-private.pem']);
+  });
+
   it('when key generation fails the status shows the error and no banner appears', async () => {
     boot();
     const spy = vi.spyOn(crypto.subtle, 'generateKey').mockRejectedValue(new DOMException('boom', 'OperationError'));
@@ -514,15 +587,14 @@ describe('demo', () => {
   });
 
   describe('follow-up buttons', { timeout: 20000 }, () => {
-    const demoed = async (search = '') => { boot(search); $('btn-demo').click(); await waitFor(sealed); await tick(); };
+    const demoed = async (search = '') => { boot(search); $('btn-demo').click(); await waitFor(() => !$('demo-next').hidden); };
 
     it('after the demo seals, #demo-next is visible', async () => {
       boot();
       expect($('demo-next').hidden).toBe(true);
       $('btn-demo').click();
       expect($('demo-next').hidden).toBe(true);
-      await waitFor(sealed);
-      await tick();
+      await waitFor(() => !$('demo-next').hidden);
       expect($('demo-next').hidden).toBe(false);
     });
 
@@ -577,8 +649,7 @@ describe('demo', () => {
       await demoed();
       const first = $('output').value;
       $('btn-demo').click();
-      await waitFor(() => sealed() && $('output').value !== first);
-      await tick();
+      await waitFor(() => sealed() && $('output').value !== first && !$('demo-next').hidden);
       $('btn-demo-validate').click();
       await waitFor(() => /password: OK/.test($('output').value));
       expect($('input').value).not.toBe(first);
