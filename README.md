@@ -1,5 +1,7 @@
 # webseal
 
+[![CI](https://github.com/indyjonesnl/webseal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/indyjonesnl/webseal/actions/workflows/ci.yml)
+
 Encrypt Kubernetes Secrets into [Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets) `SealedSecret` YAML, entirely in your browser (or from a CLI). Output is compatible with the Bitnami Sealed Secrets controller, which turns the SealedSecret in your cluster into a native `Secret`.
 
 ## Privacy: nothing leaves the browser
@@ -7,7 +9,7 @@ Encrypt Kubernetes Secrets into [Sealed Secrets](https://github.com/bitnami-labs
 - All cryptography uses the browser's Web Crypto API (RSA-OAEP SHA-256 + AES-256-GCM).
 - The page makes no network calls and loads no third-party scripts at runtime.
 - Your secrets and your private key are never put in the URL, storage or console.
-- The only thing ever written to the URL is the **public** key (see bookmarks below).
+- The only things ever written to the URL are the **public** key and the namespace (see bookmarks below), never the private key or secret values.
 
 ## Scopes
 
@@ -48,6 +50,17 @@ npx github:indyjonesnl/webseal decrypt sealed.yaml --private-key key.pem
 - `decrypt` **prints the plaintext secrets** to stdout. Do not run it where output is logged or captured (e.g. an AI agent transcript).
 - Keys are passed as file paths (`--public-key`, `--private-key`) or via `WEBSEAL_PUBLIC_KEY` / `WEBSEAL_PRIVATE_KEY` (file path or PEM). Key material is never accepted as an argument value.
 - Input is a file argument or stdin.
+
+## Development
+
+```sh
+npm ci
+npm test            # unit + interop tests (vitest), checked against real kubeseal output
+npm run typecheck   # tsc --noEmit
+npm run dev         # local web UI
+```
+
+The CI workflow (`.github/workflows/ci.yml`) runs typecheck, tests, both builds and a CLI smoke test on Node 20, 22 and 24 for every push to `main` and every pull request.
 
 ## Test fixtures
 
