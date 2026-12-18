@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { generateDemoKeys, toPem } from '../src/web/demo';
 import { importPublicKey, importPrivateKey, keysArePair } from '../src/core/pem';
-import { seal, decrypt, checkPair } from '../src/core/actions';
+import { seal, decrypt, validate, checkPair } from '../src/core/actions';
 import { exampleSecret } from '../src/web/example';
 import { WebsealError } from '../src/core/errors';
 
@@ -41,6 +41,17 @@ describe('demo keys', () => {
     const out = await decrypt({ yaml: sealed, privateKeyPem: k.privateKeyPem });
     expect(out).toContain('change-me');
     expect((await checkPair(k.publicKeyPem, k.privateKeyPem)).ok).toBe(true);
+  });
+  it('strict-scope round trip works with the generated pair and fails when forced to cluster-wide', async () => {
+    const k = await generateDemoKeys();
+    const sealed = await seal({ yaml: exampleSecret(), publicKeyPem: k.publicKeyPem, scope: 'strict' });
+    expect(sealed).not.toContain('change-me');
+    const out = await decrypt({ yaml: sealed, privateKeyPem: k.privateKeyPem });
+    expect(out).toContain('admin');
+    expect(out).toContain('change-me');
+    const v = await validate({ yaml: sealed, privateKeyPem: k.privateKeyPem, scope: 'cluster-wide' });
+    expect(v.allOk).toBe(false);
+    await expect(decrypt({ yaml: sealed, privateKeyPem: k.privateKeyPem, scope: 'cluster-wide' })).rejects.toThrow();
   });
   it('throws a clear WebsealError when crypto.subtle is unavailable', async () => {
     vi.stubGlobal('crypto', {});
