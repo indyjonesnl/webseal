@@ -11,4 +11,9 @@ button { padding: 0.5rem 1.2rem; font-size: 1rem; cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 #status { margin-top: 1rem; min-height: 1.5rem; white-space: pre-wrap; }
 #status.error { color: #b00020; }
+.demo-start { margin: 0.5rem 0; }
+#demo-banner { margin-top: 0.75rem; padding: 0.6rem 0.8rem; background: #fff6d6; border: 1px solid #e0c36a; border-radius: 4px; }
+#demo-banner[hidden] { display: none; }
+#demo-banner button { padding: 0.2rem 0.7rem; font-size: 0.9rem; margin-left: 0.5rem; }
+.demo-links { display: block; margin-top: 0.3rem; }
 #output { background: #eef0f3; }

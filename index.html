@@ -12,6 +12,12 @@
     <main>
       <h1>webseal</h1>
       <p class="lead">Seal, validate and decrypt Kubernetes SealedSecrets entirely in your browser. Nothing is sent anywhere.</p>
+      <p class="demo-start"><button id="btn-demo" type="button">Try demo</button> <span class="hint">generates a throwaway key pair in your browser and seals an example Secret</span></p>
+      <div id="demo-banner" role="note" hidden>
+        <strong>Demo keys</strong> — generated just now in this tab, for trying things out only. They are not saved anywhere and are gone when you close or reload the page. Do not use them for real secrets.
+        <span class="demo-links"><a id="link-demo-public" download="webseal-demo-public.pem" href="#">Download public key</a> · <a id="link-demo-private" download="webseal-demo-private.pem" href="#">Download private key</a></span>
+        <button id="btn-clear-demo" type="button">Clear demo</button>
+      </div>
 
       <label for="pub">Public key or certificate (PEM)</label>
       <textarea id="pub" rows="5" spellcheck="false" autocomplete="off" placeholder="-----BEGIN CERTIFICATE-----"></textarea>

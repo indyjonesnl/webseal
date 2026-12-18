@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { init } from '../src/web/main';
 import { encodePub } from '../src/web/url';
 import { exampleSecret } from '../src/web/example';
+import { checkPair } from '../src/core/actions';
 
 const fx = (n: string) => readFileSync(resolve(process.cwd(), 'tests/fixtures', n), 'utf8');
 const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
@@ -315,5 +316,148 @@ describe('web page', () => {
     expect($('output').value).toBe('');
     expect($('status').textContent).not.toContain('Sealed.');
     spy.mockRestore();
+  });
+});
+
+describe('demo', () => {
+  const waitFor = async (cond: () => boolean, ms = 8000) => {
+    const end = Date.now() + ms;
+    while (!cond()) {
+      if (Date.now() > end) throw new Error('timeout waiting for condition');
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  };
+  const sealed = () => $('output').value.includes('kind: SealedSecret');
+
+  beforeEach(() => {
+    (URL as any).createObjectURL = vi.fn(() => 'blob:demo');
+    (URL as any).revokeObjectURL = vi.fn();
+    (window as any).confirm = vi.fn(() => true);
+  });
+
+  it('Try demo fills both key fields, sets the example Secret and seals automatically', async () => {
+    boot();
+    fill('input', 'x: 1');
+    $('btn-demo').click();
+    await waitFor(sealed);
+    expect($('pub').value).toContain('BEGIN PUBLIC KEY');
+    expect($('priv').value).toContain('BEGIN PRIVATE KEY');
+    expect($('input').value).toBe(exampleSecret());
+    expect($('output').value).toContain('kind: SealedSecret');
+  });
+
+  it('banner is visible with demo keys and says they are for trying things out', async () => {
+    boot();
+    expect($('demo-banner').hidden).toBe(true);
+    expect($('demo-banner').getAttribute('role')).toBe('note');
+    $('btn-demo').click();
+    await waitFor(sealed);
+    expect($('demo-banner').hidden).toBe(false);
+    expect($('demo-banner').textContent).toMatch(/trying things out/);
+    expect($('link-demo-public').getAttribute('download')).toBe('webseal-demo-public.pem');
+    expect($('link-demo-private').getAttribute('download')).toBe('webseal-demo-private.pem');
+    expect($('link-demo-public').getAttribute('href')).toBe('blob:demo');
+    expect($('link-demo-private').getAttribute('href')).toBe('blob:demo');
+  });
+
+  it('Clear demo empties the key fields, hides the banner and keeps the input', async () => {
+    boot();
+    $('btn-demo').click();
+    await waitFor(sealed);
+    const secret = $('input').value;
+    $('btn-clear-demo').click();
+    expect($('pub').value).toBe('');
+    expect($('priv').value).toBe('');
+    expect($('demo-banner').hidden).toBe(true);
+    expect($('input').value).toBe(secret);
+    expect($('output').value).toBe('');
+    expect((URL as any).revokeObjectURL).toHaveBeenCalled();
+  });
+
+  it('does not write ?pub= and never puts the private key in URL or storage', async () => {
+    boot();
+    $('btn-demo').click();
+    await waitFor(sealed);
+    expect(location.search).not.toContain('pub=');
+    const priv = $('priv').value as string;
+    const body64 = priv.split('\n')[1];
+    expect(location.href).not.toContain(body64);
+    expect(decodeURIComponent(location.href)).not.toContain(body64);
+    expect(JSON.stringify({ ...localStorage })).not.toContain(body64);
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain(body64);
+  });
+
+  it('?demo and ?demo=1 run the demo on load; ?demo=0 and ?demo=false do not', async () => {
+    for (const q of ['?demo', '?demo=1']) {
+      boot(q);
+      await waitFor(sealed);
+      expect($('demo-banner').hidden).toBe(false);
+      expect(location.search).toContain('demo');
+    }
+    for (const q of ['?demo=0', '?demo=false', '']) {
+      boot(q);
+      await tick();
+      expect($('demo-banner').hidden).toBe(true);
+      expect($('pub').value).toBe('');
+    }
+  });
+
+  it('?demo with a malformed ?pub= still runs the demo', async () => {
+    boot('?demo&pub=%25%25%25');
+    await waitFor(sealed);
+    expect($('pub').value).toContain('BEGIN PUBLIC KEY');
+  });
+
+  it('?demo honours a valid ?ns=', async () => {
+    boot('?demo&ns=team-a');
+    await waitFor(sealed);
+    expect($('input').value).toBe(exampleSecret('team-a'));
+    expect($('output').value).toContain('namespace: team-a');
+  });
+
+  it('a pasted private key makes Try demo ask; declining leaves fields untouched', async () => {
+    boot();
+    fill('priv', fx('key-pkcs8.pem'));
+    fill('pub', fx('pub-spki.pem'));
+    fill('input', 'x: 1');
+    (window as any).confirm = vi.fn(() => false);
+    $('btn-demo').click();
+    await tick();
+    expect((window as any).confirm).toHaveBeenCalledTimes(1);
+    expect($('priv').value).toBe(fx('key-pkcs8.pem'));
+    expect($('pub').value).toBe(fx('pub-spki.pem'));
+    expect($('input').value).toBe('x: 1');
+    expect($('demo-banner').hidden).toBe(true);
+  });
+
+  it('two quick clicks: last click wins and output matches the keys shown', async () => {
+    boot();
+    $('btn-demo').click();
+    $('btn-demo').click();
+    await waitFor(sealed);
+    await tick();
+    const r = await checkPair($('pub').value, $('priv').value);
+    expect(r.ok).toBe(true);
+    expect(sealed()).toBe(true);
+  });
+
+  it('when key generation fails the status shows the error and no banner appears', async () => {
+    boot();
+    const spy = vi.spyOn(crypto.subtle, 'generateKey').mockRejectedValue(new DOMException('boom', 'OperationError'));
+    $('btn-demo').click();
+    await waitFor(() => /boom|demo/i.test($('status').textContent) && !/Generating/.test($('status').textContent));
+    spy.mockRestore();
+    expect($('status').textContent).toMatch(/boom/);
+    expect($('status').classList.contains('error')).toBe(true);
+    expect($('demo-banner').hidden).toBe(true);
+    expect($('pub').value).toBe('');
+  });
+
+  it('status says "Generating demo keys…" while generating', async () => {
+    boot();
+    $('btn-demo').click();
+    expect($('status').textContent).toContain('Generating demo keys…');
+    await waitFor(sealed);
+    expect($('status').textContent).not.toContain('Generating');
   });
 });

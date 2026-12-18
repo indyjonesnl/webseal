@@ -4,6 +4,7 @@ import { parseSingleResource } from '../core/secret';
 import { parseAllDocuments } from 'yaml';
 import { PRIVATE_KEY_RE, isValidNamespace, readNsFromUrl, readPubFromUrl, writeNsToUrl, writePubToUrl } from './url';
 import { exampleSecret } from './example';
+import { generateDemoKeys } from './demo';
 
 const ACTIONS: Action[] = ['seal', 'validate', 'decrypt'];
 
@@ -30,6 +31,12 @@ function namespaceOf(yaml: string): string | null | undefined {
   }
 }
 
+/** Readable message for any thrown value (a DOMException is not always an Error in every realm). */
+function errorMessage(e: unknown): string {
+  const m = (e as { message?: unknown } | null)?.message;
+  return typeof m === 'string' && m ? m : 'unknown error';
+}
+
 export function init(root: Document): void {
   const el = <T extends HTMLElement>(id: string) => root.getElementById(id) as T;
   const pub = el<HTMLTextAreaElement>('pub');
@@ -52,6 +59,13 @@ export function init(root: Document): void {
   let resultError = false;
   let runToken = 0;
   let lastDetected: Scope | null = null;
+  let demoActive = false;
+  let demoToken = 0;
+  let demoPriv = '';
+  let blobUrls: string[] = [];
+  const banner = el<HTMLElement>('demo-banner');
+  const linkPublic = el<HTMLAnchorElement>('link-demo-public');
+  const linkPrivate = el<HTMLAnchorElement>('link-demo-private');
 
   const scope = (): Scope => (radios.find((r) => r.checked)?.value as Scope) ?? 'strict';
   const setStatus = (msg: string, isError = false) => {
@@ -135,6 +149,60 @@ export function init(root: Document): void {
     }
   }
 
+  function revokeBlobs() {
+    for (const u of blobUrls) URL.revokeObjectURL(u);
+    blobUrls = [];
+    linkPublic.removeAttribute('href');
+    linkPrivate.removeAttribute('href');
+  }
+
+  async function startDemo(): Promise<void> {
+    if (priv.value.trim() && priv.value !== demoPriv && !win.confirm('Replace the private key you pasted with a throwaway demo key?')) return;
+    const token = ++demoToken;
+    setResult('Generating demo keys…');
+    try {
+      const keys = await generateDemoKeys();
+      if (token !== demoToken) return;
+      pub.value = keys.publicKeyPem;
+      priv.value = keys.privateKeyPem;
+      demoPriv = keys.privateKeyPem;
+      input.value = exampleSecret(nsFromUrlValid());
+      lastDetected = null;
+      revokeBlobs();
+      const link = (a: HTMLAnchorElement, pem: string) => {
+        const u = URL.createObjectURL(new Blob([pem], { type: 'application/x-pem-file' }));
+        blobUrls.push(u);
+        a.href = u;
+      };
+      link(linkPublic, keys.publicKeyPem);
+      link(linkPrivate, keys.privateKeyPem);
+      demoActive = true;
+      banner.hidden = false;
+      privInPubWarning = '';
+      onKeysChanged();
+      await run('seal');
+    } catch (e) {
+      if (token !== demoToken) return;
+      setResult(`Could not generate demo keys: ${errorMessage(e)}`, true);
+    }
+  }
+
+  function clearDemo(): void {
+    demoToken++;
+    pub.value = '';
+    priv.value = '';
+    demoPriv = '';
+    revokeBlobs();
+    banner.hidden = true;
+    demoActive = false;
+    privInPubWarning = '';
+    onKeysChanged();
+  }
+
+  const nsFromUrlValid = () => readNsFromUrl(win.location).ns;
+  el<HTMLButtonElement>('btn-demo').addEventListener('click', () => void startDemo());
+  el<HTMLButtonElement>('btn-clear-demo').addEventListener('click', clearDemo);
+
   for (const r of radios) r.addEventListener('change', () => { invalidate(); refresh(); });
   for (const a of ACTIONS) buttons[a].addEventListener('click', () => void run(a));
 
@@ -162,4 +230,6 @@ export function init(root: Document): void {
   input.value = exampleSecret(nsFromUrl.ns);
   notice = [fromUrl.error, nsFromUrl.error].filter(Boolean).join('\n');
   onKeysChanged();
+  const demoParam = new URLSearchParams(win.location.search).get('demo');
+  if (demoParam !== null && demoParam !== '0' && demoParam !== 'false') void startDemo();
 }
