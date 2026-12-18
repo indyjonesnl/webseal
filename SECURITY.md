@@ -12,7 +12,7 @@ Only the latest `main` and the latest release are supported.
 
 ### What webseal protects
 
-- Secret values and keys never leave the browser tab or the CLI process.
+- Secret values and private keys never leave the browser tab or the CLI process.
 - webseal makes no network requests and uses no storage (no cookies, localStorage or similar). The page's Content-Security-Policy blocks outbound connections.
 
 ### What webseal does not protect against

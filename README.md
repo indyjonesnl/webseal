@@ -1,6 +1,6 @@
 # webseal
 
-**Encrypt Kubernetes Secrets into Sealed Secrets in your browser. Nothing leaves the page.**
+**Encrypt Kubernetes Secrets into Sealed Secrets in your browser. Secrets and private keys are never sent anywhere.**
 
 [![CI](https://github.com/indyjonesnl/webseal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/indyjonesnl/webseal/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
@@ -17,7 +17,7 @@ webseal produces `SealedSecret` YAML for the [Bitnami Sealed Secrets](https://gi
 
 ## Why webseal
 
-`kubeseal` is the reference tool for Sealed Secrets, and webseal is not a replacement for it: webseal's output is checked against real `kubeseal` output in the test suite. Roughly, when to use which:
+`kubeseal` is the reference tool for Sealed Secrets, and webseal is not a replacement for it: webseal decrypts real `kubeseal` output and matches its layout in tests. Roughly, when to use which:
 
 - **`kubeseal`**: you already have it installed and access to the cluster, and want the official tool.
 - **webseal in the browser**: you want to seal a value without installing anything, using a public key or certificate you paste in.
@@ -27,15 +27,17 @@ webseal produces `SealedSecret` YAML for the [Bitnami Sealed Secrets](https://gi
 
 ### 1. Web demo (no cluster)
 
-Open <https://indyjonesnl.github.io/webseal/?demo> and the demo starts by itself: it generates throwaway keys (RSA-OAEP 2048, SHA-256) in your tab and seals an example Secret. Nothing is committed or stored. Download buttons for the demo keys let you try them with the CLI too.
+Open <https://indyjonesnl.github.io/webseal/?demo> and the demo starts by itself: it generates throwaway keys (RSA-OAEP 2048, SHA-256) in your tab and seals an example Secret. Nothing is committed or stored. Download links for the demo keys let you try them with the CLI too.
 
 ### 2. Your real cluster
 
 Fetch the controller's public certificate (needs cluster access and `kubeseal`):
 
 ```sh
-kubeseal --fetch-cert --controller-name=sealed-secrets --controller-namespace=kube-system > cert.pem
+kubeseal --fetch-cert > cert.pem
 ```
+
+Add `--controller-name` / `--controller-namespace` if your controller is not `sealed-secrets-controller` in `kube-system`.
 
 Open <https://indyjonesnl.github.io/webseal/>, paste the contents of `cert.pem` as the public key, edit the Secret, pick a scope and copy the SealedSecret. The page writes the public key into the address bar (`?pub=`) so you can bookmark it.
 
@@ -46,14 +48,13 @@ npx github:indyjonesnl/webseal seal secret.yaml --public-key cert.pem > sealed.y
 npx github:indyjonesnl/webseal validate sealed.yaml --private-key key.pem
 ```
 
-The `prepare` script builds the CLI on install. To try it on the test-only keys in this repo:
+The `prepare` script builds the CLI on install. To try it on the test-only keys in this repo, run this from a clone (the fixture keys are test-only):
 
 ```sh
-npx github:indyjonesnl/webseal seal tests/fixtures/plain.secret.yaml --public-key tests/fixtures/cert.pem > sealed.yaml
-npx github:indyjonesnl/webseal validate sealed.yaml --private-key tests/fixtures/key-pkcs8.pem
+npm ci && npm run build:cli
+node dist-cli/cli.js seal tests/fixtures/plain.secret.yaml --public-key tests/fixtures/cert.pem > sealed.yaml
+node dist-cli/cli.js validate sealed.yaml --private-key tests/fixtures/key-pkcs8.pem
 ```
-
-(Run from a clone of this repository; the fixture keys are test-only.)
 
 ## Why it is safe to paste secrets here
 
@@ -61,9 +62,9 @@ You do not have to take our word for it; each point below can be checked.
 
 - **No network calls.** All cryptography is Web Crypto (RSA-OAEP SHA-256 + AES-256-GCM). The page loads no third-party scripts.
 - **Enforced by CSP.** `index.html` ships `default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`, with no inline script or style, so the browser blocks requests to anywhere else.
-- **Nothing stored.** Secrets and private keys are never put in the URL, storage or console. Only the *public* key and the namespace can appear in the URL.
+- **Nothing stored.** Secrets and private keys are never put in the URL, storage or console. Only the *public* key and the namespace can appear in the URL. Because `?pub` and `?ns` are part of the URL, they do reach the host (GitHub Pages) when a bookmark is opened.
 - **Small source.** About a thousand lines of TypeScript under `src/` (tests are separate, in `tests/`), one runtime dependency (`yaml`).
-- **Tested against the real thing.** `npm test` checks output against real `kubeseal` output (fixtures in `tests/fixtures/`).
+- **Tested against the real thing.** `npm test` decrypts real `kubeseal` output and matches its layout (fixtures in `tests/fixtures/`).
 - **Verify in DevTools.** Open the Network tab and seal something: you should see no network requests after the page loads.
 - **Self-host.** Do not want to trust our hosting? Build it yourself:
 
@@ -128,7 +129,7 @@ The example Secret uses `stringData`, so you enter plain values; `data` values m
 
 ```sh
 npm ci
-npm test            # unit + interop tests (vitest), checked against real kubeseal output
+npm test            # unit + interop tests (vitest), including real kubeseal output
 npm run typecheck   # tsc --noEmit
 npm run dev         # local web UI
 npm run build       # web page to dist/
