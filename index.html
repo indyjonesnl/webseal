@@ -4,55 +4,85 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta name="color-scheme" content="light dark" />
     <title>webseal</title>
     <link rel="stylesheet" href="./src/web/style.css" />
     <script type="module" src="./src/web/entry.ts"></script>
   </head>
   <body>
-    <main>
-      <h1>webseal</h1>
-      <p class="lead">Seal, validate and decrypt Kubernetes SealedSecrets entirely in your browser. Secrets and private keys are never sent anywhere.</p>
-      <p class="demo-start"><button id="btn-demo" type="button">Try demo</button> <span class="hint">generates a throwaway key pair in your browser and seals an example Secret</span></p>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <div class="brand">
+          <h1>webseal</h1>
+          <p class="lead">Seal, validate and decrypt Kubernetes SealedSecrets entirely in your browser. Secrets and private keys are never sent anywhere.</p>
+        </div>
+        <div class="demo-start">
+          <button id="btn-demo" class="primary" type="button">Try demo</button>
+          <span class="hint">generates a throwaway key pair in your browser and seals an example Secret</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
       <div id="demo-banner" role="note" hidden>
-        <strong>Demo keys</strong> — generated just now in this tab, for trying things out only. They are not saved anywhere and are gone when you close or reload the page. Do not use them for real secrets.
-        <span class="demo-links"><a id="link-demo-public" download="webseal-demo-public.pem" href="#">Download public key</a> · <a id="link-demo-private" download="webseal-demo-private.pem" href="#">Download private key</a></span>
-        <button id="btn-clear-demo" type="button">Clear demo</button>
+        <p><strong>Demo keys</strong> — generated just now in this tab, for trying things out only. They are not saved anywhere and are gone when you close or reload the page. Do not use them for real secrets.</p>
+        <p class="demo-links">
+          <a id="link-demo-public" download="webseal-demo-public.pem" href="#">Download public key</a>
+          <a id="link-demo-private" download="webseal-demo-private.pem" href="#">Download private key</a>
+          <button id="btn-clear-demo" type="button">Clear demo</button>
+        </p>
       </div>
 
-      <label for="pub">Public key or certificate (PEM)</label>
-      <textarea id="pub" rows="5" spellcheck="false" autocomplete="off" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+      <section class="panel keys" aria-label="Keys">
+        <div class="field">
+          <label for="pub">Public key or certificate (PEM)</label>
+          <p class="hint">Needed to seal.</p>
+          <textarea id="pub" rows="6" spellcheck="false" autocomplete="off" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+        </div>
+        <div class="field">
+          <label for="priv">Private key (PEM)</label>
+          <p class="hint">Only needed to validate or decrypt. Never stored or put in the URL.</p>
+          <textarea id="priv" rows="6" spellcheck="false" autocomplete="off" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+        </div>
+      </section>
 
-      <label for="priv">Private key (PEM) — only needed to validate or decrypt; never stored or put in the URL</label>
-      <textarea id="priv" rows="5" spellcheck="false" autocomplete="off" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
-
-      <fieldset>
+      <fieldset class="panel scope">
         <legend>Scope</legend>
-        <label class="radio"><input type="radio" name="scope" value="strict" checked /> strict
-          <span class="hint">safest: bound to namespace and name</span></label>
-        <label class="radio"><input type="radio" name="scope" value="namespace-wide" /> namespace-wide
-          <span class="hint">less strict: name may change within the namespace</span></label>
-        <label class="radio"><input type="radio" name="scope" value="cluster-wide" /> cluster-wide
-          <span class="hint">least safe: can be used in any namespace under any name</span></label>
+        <div class="options">
+        <label class="radio"><input type="radio" name="scope" value="strict" checked />
+          <span class="radio-body"><span class="name">strict</span>
+          <span class="hint">safest: bound to namespace and name</span></span></label>
+        <label class="radio"><input type="radio" name="scope" value="namespace-wide" />
+          <span class="radio-body"><span class="name">namespace-wide</span>
+          <span class="hint">less strict: name may change within the namespace</span></span></label>
+        <label class="radio"><input type="radio" name="scope" value="cluster-wide" />
+          <span class="radio-body"><span class="name">cluster-wide</span>
+          <span class="hint">least safe: can be used in any namespace under any name</span></span></label>
+        </div>
       </fieldset>
 
-      <label for="input">Input (Secret to seal, or SealedSecret to validate/decrypt)</label>
-      <p class="hint">Use <code>stringData</code> for plain (raw) values; <code>data</code> values must be base64.</p>
-      <textarea id="input" rows="12" spellcheck="false" autocomplete="off" placeholder="Use stringData for plain values (data needs base64)"></textarea>
+      <div class="workspace">
+        <section class="panel io">
+          <label for="input">Input</label>
+          <p class="hint">A Secret to seal, or a SealedSecret to validate or decrypt. Use <code>stringData</code> for plain (raw) values; <code>data</code> values must be base64.</p>
+          <textarea id="input" rows="16" spellcheck="false" autocomplete="off" placeholder="Use stringData for plain values (data needs base64)"></textarea>
+          <div class="actions">
+            <button id="btn-seal" class="primary" type="button">Seal</button>
+            <button id="btn-validate" type="button">Validate</button>
+            <button id="btn-decrypt" type="button">Decrypt</button>
+          </div>
+        </section>
 
-      <div class="actions">
-        <button id="btn-seal" type="button">Seal</button>
-        <button id="btn-validate" type="button">Validate</button>
-        <button id="btn-decrypt" type="button">Decrypt</button>
-      </div>
-
-      <div id="status" role="status" aria-live="polite"></div>
-
-      <label for="output">Output</label>
-      <textarea id="output" rows="12" readonly spellcheck="false"></textarea>
-      <div id="demo-next" hidden>
-        <span class="hint">Now try it the other way round:</span>
-        <button id="btn-demo-validate" type="button">Validate this</button>
-        <button id="btn-demo-decrypt" type="button">Decrypt this</button>
+        <section class="panel io">
+          <label for="output">Output</label>
+          <div id="status" role="status" aria-live="polite"></div>
+          <textarea id="output" rows="16" readonly spellcheck="false"></textarea>
+          <div id="demo-next" hidden>
+            <span class="hint">Now try it the other way round:</span>
+            <button id="btn-demo-validate" type="button">Validate this</button>
+            <button id="btn-demo-decrypt" type="button">Decrypt this</button>
+          </div>
+        </section>
       </div>
     </main>
   </body>
