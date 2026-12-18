@@ -1,6 +1,27 @@
 {
   "name": "webseal",
   "version": "0.1.0",
+  "description": "Encrypt Kubernetes secrets into SealedSecrets in your browser or CLI, with Web Crypto, no network and no storage.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/indyjonesnl/webseal.git"
+  },
+  "homepage": "https://indyjonesnl.github.io/webseal/",
+  "bugs": {
+    "url": "https://github.com/indyjonesnl/webseal/issues"
+  },
+  "keywords": [
+    "sealed-secrets",
+    "kubernetes",
+    "kubeseal",
+    "secrets",
+    "gitops",
+    "devops",
+    "web-crypto",
+    "cli",
+    "ai-agents"
+  ],
   "private": true,
   "type": "module",
   "files": [
