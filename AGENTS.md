@@ -2,8 +2,6 @@
 
 ## Commands
 
-- Live demo (throwaway keys generated in the visitor's tab): https://indyjonesnl.github.io/webseal/?demo
-
 - `npm ci` install (also builds the CLI via `prepare`)
 - `npm test` run tests
 - `npm run build` build web page to `dist/`
@@ -20,3 +18,7 @@
 ## Prefer `validate`
 
 Use `validate` to check a SealedSecret: it reports OK/FAIL per key without revealing values. `decrypt` prints secrets into the transcript; avoid it.
+
+## Demo
+
+Live demo (throwaway keys generated in the visitor's tab): https://indyjonesnl.github.io/webseal/?demo

@@ -7,7 +7,7 @@
 
 ## 👉 [Try it in 2 seconds](https://indyjonesnl.github.io/webseal/?demo)
 
-One click generates a throwaway key pair in your tab, seals an example Secret, and lets you decrypt it again. No account, no install, no cluster.
+Opening the link generates a throwaway key pair in your tab and seals an example Secret, with no button press needed; you can then decrypt it again. No account, no install, no cluster.
 
 ![webseal sealing an example Secret with throwaway demo keys](docs/images/demo-sealed.png)
 
@@ -17,21 +17,17 @@ webseal produces `SealedSecret` YAML for the [Bitnami Sealed Secrets](https://gi
 
 ## Why webseal
 
-| | `kubeseal` CLI | Server-based web UIs | webseal |
-| --- | --- | --- | --- |
-| Where encryption runs | Your machine | Typically on a server, so the secret is sent to it | Your browser tab, or your machine via the CLI |
-| Needs install | Yes (binary) | No | No for the web page; Node 20.19+ for the CLI |
-| Needs cluster access | To fetch the certificate (`--fetch-cert`) | Depends on the tool | No; paste a public key or certificate |
-| Network calls while sealing | None for the encryption itself (fetching a certificate needs the cluster) | Typically yes | None; the page's CSP sets `connect-src 'none'` |
-| Check a SealedSecret against a private key | Not its main purpose | Depends on the tool | Yes: `validate` and `decrypt` |
+`kubeseal` is the reference tool for Sealed Secrets, and webseal is not a replacement for it: webseal's output is checked against real `kubeseal` output in the test suite. Roughly, when to use which:
 
-`kubeseal` is the reference tool and webseal is not a replacement for it: webseal's output is checked against real `kubeseal` output in the test suite. webseal is useful when you want to seal a value without installing anything, or when you want to check a SealedSecret against a private key you hold.
+- **`kubeseal`**: you already have it installed and access to the cluster, and want the official tool.
+- **webseal in the browser**: you want to seal a value without installing anything, using a public key or certificate you paste in.
+- **webseal CLI**: you want `seal` and `validate` in scripts, CI or an AI agent (needs Node 20.19+), with keys passed as files or environment variables.
 
 ## Quick start
 
 ### 1. Web demo (no cluster)
 
-Open <https://indyjonesnl.github.io/webseal/?demo> and press the demo button. The demo keys (RSA-OAEP 2048, SHA-256) are generated in your tab on every click; nothing is committed or stored. The CLI can only use them through the page's two download links.
+Open <https://indyjonesnl.github.io/webseal/?demo> and the demo starts by itself: it generates throwaway keys (RSA-OAEP 2048, SHA-256) in your tab and seals an example Secret. Nothing is committed or stored. Download buttons for the demo keys let you try them with the CLI too.
 
 ### 2. Your real cluster
 
@@ -66,9 +62,9 @@ You do not have to take our word for it; each point below can be checked.
 - **No network calls.** All cryptography is Web Crypto (RSA-OAEP SHA-256 + AES-256-GCM). The page loads no third-party scripts.
 - **Enforced by CSP.** `index.html` ships `default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`, with no inline script or style, so the browser blocks requests to anywhere else.
 - **Nothing stored.** Secrets and private keys are never put in the URL, storage or console. Only the *public* key and the namespace can appear in the URL.
-- **Small source.** About a thousand lines of TypeScript under `src/`, few runtime dependencies.
+- **Small source.** About a thousand lines of TypeScript under `src/` (tests are separate, in `tests/`), one runtime dependency (`yaml`).
 - **Tested against the real thing.** `npm test` checks output against real `kubeseal` output (fixtures in `tests/fixtures/`).
-- **Verify in DevTools.** Open the Network tab, then seal something: no request is made after the page has loaded.
+- **Verify in DevTools.** Open the Network tab and seal something: you should see no network requests after the page loads.
 - **Self-host.** Do not want to trust our hosting? Build it yourself:
 
 ```sh
@@ -93,7 +89,7 @@ Example prompt to paste into your agent:
 | --- | --- | --- |
 | `pub` | base64url (RFC 4648, no padding) of the public key's PEM text | Pre-fills the public key. The page writes it for you as you paste a key. Raw PEM is rejected. |
 | `ns` | A plain namespace string, e.g. `?ns=team-a` | Pre-fills the namespace of the example Secret. Mirrored from `metadata.namespace` as you edit. Invalid values are ignored with a notice. |
-| `demo` | (no value) | Starts the one-click demo. The demo's public key is not written to `?pub=`. |
+| `demo` | (no value) | Starts the demo automatically on load. `?demo=0` and `?demo=false` disable it. The demo's public key is not written to `?pub=`. |
 
 ## CLI reference
 
