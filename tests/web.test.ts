@@ -474,6 +474,25 @@ describe('demo', () => {
     expect($('demo-banner').hidden).toBe(true);
   });
 
+  it('typing into a key field while the first demo is still generating keeps the typed text', async () => {
+    const real = await vi.importActual<typeof import('../src/web/demo')>('../src/web/demo');
+    const k = await real.generateDemoKeys();
+    for (const id of ['priv', 'pub']) {
+      boot();
+      let res!: (v: typeof k) => void;
+      vi.mocked(demoMod.generateDemoKeys).mockImplementationOnce(() => new Promise<typeof k>((r) => { res = r; }));
+      $('btn-demo').click();
+      fill(id, 'typed-by-hand');
+      res(k);
+      await tick();
+      expect($(id).value).toBe('typed-by-hand');
+      expect($(id === 'priv' ? 'pub' : 'priv').value).toBe('');
+      expect($('demo-banner').hidden).toBe(true);
+      expect($('demo-next').hidden).toBe(true);
+      expect($('output').value).toBe('');
+    }
+  });
+
   it('when key generation fails the status shows the error and no banner appears', async () => {
     boot();
     const spy = vi.spyOn(crypto.subtle, 'generateKey').mockRejectedValue(new DOMException('boom', 'OperationError'));
@@ -511,7 +530,7 @@ describe('demo', () => {
       await demoed();
       const sealedYaml = $('output').value;
       $('btn-demo-validate').click();
-      await waitFor(() => /OK/.test($('output').value));
+      await waitFor(() => /password: OK/.test($('output').value));
       expect($('input').value).toBe(sealedYaml);
       expect($('output').value).toMatch(/username: OK/);
       expect($('output').value).toMatch(/password: OK/);
@@ -520,18 +539,18 @@ describe('demo', () => {
     it('Decrypt this shows the original values (admin and change-me) in the output', async () => {
       await demoed();
       $('btn-demo-decrypt').click();
-      await waitFor(() => /admin/.test($('output').value));
+      await waitFor(() => /^kind: Secret$/m.test($('output').value));
       expect($('output').value).toContain('change-me');
     });
 
     it('Validate this then Decrypt this works in either order', async () => {
       await demoed();
       $('btn-demo-decrypt').click();
-      await waitFor(() => /change-me/.test($('output').value));
+      await waitFor(() => /^kind: Secret$/m.test($('output').value));
       $('btn-demo-validate').click();
       await waitFor(() => /password: OK/.test($('output').value));
       $('btn-demo-decrypt').click();
-      await waitFor(() => /change-me/.test($('output').value));
+      await waitFor(() => /^kind: Secret$/m.test($('output').value));
       expect($('demo-next').hidden).toBe(false);
     });
 

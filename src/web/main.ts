@@ -218,8 +218,8 @@ export function init(root: Document): void {
   }
 
   function clearDemoState(): void {
+    demoToken++; // also cancels a first generation that has not finished yet
     if (!demoActive) return;
-    demoToken++;
     revokeBlobs();
     hideDemoUi();
   }
