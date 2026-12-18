@@ -11,8 +11,6 @@ Opening the link generates a throwaway key pair in your tab and seals an example
 
 ![webseal sealing an example Secret with throwaway demo keys](docs/images/demo-sealed.png)
 
-![webseal decrypting the sealed example back to the original values](docs/images/demo-decrypted.png)
-
 webseal produces `SealedSecret` YAML for the [Bitnami Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets) controller, using the browser's Web Crypto API. A CLI with the same crypto core is included.
 
 ## Why webseal
