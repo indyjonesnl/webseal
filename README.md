@@ -11,9 +11,29 @@ Opening the link generates a throwaway key pair in your tab and seals an example
 
 ![webseal sealing an example Secret with throwaway demo keys](docs/images/demo-sealed.png)
 
-![webseal decrypting the sealed example back to the original values](docs/images/demo-decrypted.png)
-
 webseal produces `SealedSecret` YAML for the [Bitnami Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets) controller, using the browser's Web Crypto API. A CLI with the same crypto core is included.
+
+## Screenshots
+
+Each screenshot uses throwaway demo keys that existed only in that browser tab.
+
+**Validate** checks every value against the private key and shows OK or FAILED per key, without revealing any value:
+
+![Validate: one OK line per key in the SealedSecret](docs/images/demo-validated.png)
+
+**Decrypt** turns the SealedSecret back into a plain Secret:
+
+![Decrypt: the sealed example back as a Secret with the original values](docs/images/demo-decrypted.png)
+
+Before any key is entered, the page says which key each action needs and keeps the buttons disabled:
+
+![Start screen: Seal, Validate and Decrypt disabled, with a line naming the missing keys](docs/images/start.png)
+
+It follows the system light or dark setting and works on a phone-width screen:
+
+![Dark theme](docs/images/demo-dark.png)
+
+![Phone-width layout](docs/images/demo-mobile.png)
 
 ## Why webseal
 
