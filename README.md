@@ -42,8 +42,8 @@ Open <https://indyjonesnl.github.io/webseal/>, paste the contents of `cert.pem` 
 ### 3. CLI
 
 ```sh
-npx github:indyjonesnl/webseal seal secret.yaml --public-key cert.pem > sealed.yaml
-npx github:indyjonesnl/webseal validate sealed.yaml --private-key key.pem
+npx github:indyjonesnl/webseal#v0.1.0 seal secret.yaml --public-key cert.pem > sealed.yaml
+npx github:indyjonesnl/webseal#v0.1.0 validate sealed.yaml --private-key key.pem
 ```
 
 The `prepare` script builds the CLI on install. To try it on the test-only keys in this repo, run this from a clone (the fixture keys are test-only):

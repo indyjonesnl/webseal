@@ -6,7 +6,7 @@
 - `npm test` run tests
 - `npm run build` build web page to `dist/`
 - `npm run build:cli` build CLI to `dist-cli/cli.js`
-- `npx github:indyjonesnl/webseal <seal|validate|decrypt> [file|-] [--public-key f] [--private-key f] [--scope s] [--json]`
+- `npx github:indyjonesnl/webseal#v0.1.0 <seal|validate|decrypt> [file|-] [--public-key f] [--private-key f] [--scope s] [--json]`
 
 ## Key handling rules
 
