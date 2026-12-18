@@ -18,6 +18,11 @@
         <span class="demo-links"><a id="link-demo-public" download="webseal-demo-public.pem" href="#">Download public key</a> · <a id="link-demo-private" download="webseal-demo-private.pem" href="#">Download private key</a></span>
         <button id="btn-clear-demo" type="button">Clear demo</button>
       </div>
+      <div id="demo-next" hidden>
+        <span class="hint">Now try it the other way round:</span>
+        <button id="btn-demo-validate" type="button">Validate this</button>
+        <button id="btn-demo-decrypt" type="button">Decrypt this</button>
+      </div>
 
       <label for="pub">Public key or certificate (PEM)</label>
       <textarea id="pub" rows="5" spellcheck="false" autocomplete="off" placeholder="-----BEGIN CERTIFICATE-----"></textarea>

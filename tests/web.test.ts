@@ -5,7 +5,13 @@ import { resolve } from 'node:path';
 import { init } from '../src/web/main';
 import { encodePub } from '../src/web/url';
 import { exampleSecret } from '../src/web/example';
-import { checkPair } from '../src/core/actions';
+import { checkPair, validate } from '../src/core/actions';
+import * as demoMod from '../src/web/demo';
+
+vi.mock('../src/web/demo', async (orig) => {
+  const actual = await orig<typeof import('../src/web/demo')>();
+  return { ...actual, generateDemoKeys: vi.fn(actual.generateDemoKeys) };
+});
 
 const fx = (n: string) => readFileSync(resolve(process.cwd(), 'tests/fixtures', n), 'utf8');
 const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
@@ -430,15 +436,42 @@ describe('demo', () => {
     expect($('demo-banner').hidden).toBe(true);
   });
 
-  it('two quick clicks: last click wins and output matches the keys shown', async () => {
+  it('two quick clicks: the later click wins even when it resolves first', async () => {
     boot();
+    const real = await vi.importActual<typeof import('../src/web/demo')>('../src/web/demo');
+    const [k1, k2] = await Promise.all([real.generateDemoKeys(), real.generateDemoKeys()]);
+    let res1!: (k: typeof k1) => void;
+    let res2!: (k: typeof k2) => void;
+    const p1 = new Promise<typeof k1>((r) => { res1 = r; });
+    const p2 = new Promise<typeof k2>((r) => { res2 = r; });
+    vi.mocked(demoMod.generateDemoKeys).mockImplementationOnce(() => p1).mockImplementationOnce(() => p2);
     $('btn-demo').click();
     $('btn-demo').click();
+    res2(k2);
     await waitFor(sealed);
+    res1(k1);
     await tick();
-    const r = await checkPair($('pub').value, $('priv').value);
-    expect(r.ok).toBe(true);
-    expect(sealed()).toBe(true);
+    expect($('pub').value).toBe(k2.publicKeyPem);
+    expect($('priv').value).toBe(k2.privateKeyPem);
+    const r = await validate({ yaml: $('output').value, privateKeyPem: $('priv').value, scope: 'strict' });
+    expect(r.allOk).toBe(true);
+  });
+
+  it('declining the confirm stops an already-running generation from overwriting the pasted key', async () => {
+    boot();
+    const real = await vi.importActual<typeof import('../src/web/demo')>('../src/web/demo');
+    const k = await real.generateDemoKeys();
+    let res!: (v: typeof k) => void;
+    vi.mocked(demoMod.generateDemoKeys).mockImplementationOnce(() => new Promise<typeof k>((r) => { res = r; }));
+    $('btn-demo').click(); // nothing pasted yet: no confirm, generation starts
+    fill('priv', fx('key-pkcs8.pem'));
+    (window as any).confirm = vi.fn(() => false);
+    $('btn-demo').click(); // asks, declined
+    expect((window as any).confirm).toHaveBeenCalledTimes(1);
+    res(k);
+    await tick();
+    expect($('priv').value).toBe(fx('key-pkcs8.pem'));
+    expect($('demo-banner').hidden).toBe(true);
   });
 
   it('when key generation fails the status shows the error and no banner appears', async () => {
@@ -459,5 +492,78 @@ describe('demo', () => {
     expect($('status').textContent).toContain('Generating demo keys…');
     await waitFor(sealed);
     expect($('status').textContent).not.toContain('Generating');
+  });
+
+  describe('follow-up buttons', { timeout: 20000 }, () => {
+    const demoed = async (search = '') => { boot(search); $('btn-demo').click(); await waitFor(sealed); await tick(); };
+
+    it('after the demo seals, #demo-next is visible', async () => {
+      boot();
+      expect($('demo-next').hidden).toBe(true);
+      $('btn-demo').click();
+      expect($('demo-next').hidden).toBe(true);
+      await waitFor(sealed);
+      await tick();
+      expect($('demo-next').hidden).toBe(false);
+    });
+
+    it('Validate this puts the SealedSecret in the input and shows OK for username and password', async () => {
+      await demoed();
+      const sealedYaml = $('output').value;
+      $('btn-demo-validate').click();
+      await waitFor(() => /OK/.test($('output').value));
+      expect($('input').value).toBe(sealedYaml);
+      expect($('output').value).toMatch(/username: OK/);
+      expect($('output').value).toMatch(/password: OK/);
+    });
+
+    it('Decrypt this shows the original values (admin and change-me) in the output', async () => {
+      await demoed();
+      $('btn-demo-decrypt').click();
+      await waitFor(() => /admin/.test($('output').value));
+      expect($('output').value).toContain('change-me');
+    });
+
+    it('Validate this then Decrypt this works in either order', async () => {
+      await demoed();
+      $('btn-demo-decrypt').click();
+      await waitFor(() => /change-me/.test($('output').value));
+      $('btn-demo-validate').click();
+      await waitFor(() => /password: OK/.test($('output').value));
+      $('btn-demo-decrypt').click();
+      await waitFor(() => /change-me/.test($('output').value));
+      expect($('demo-next').hidden).toBe(false);
+    });
+
+    it('editing #pub or #priv by hand hides the banner and #demo-next and sets demo inactive', async () => {
+      for (const id of ['pub', 'priv']) {
+        await demoed();
+        const other = id === 'pub' ? 'priv' : 'pub';
+        const keep = $(other).value;
+        fill(id, $(id).value + '\n');
+        expect($('demo-banner').hidden).toBe(true);
+        expect($('demo-next').hidden).toBe(true);
+        expect($(other).value).toBe(keep);
+        expect($(id).value).not.toBe('');
+      }
+    });
+
+    it('Clear demo hides #demo-next', async () => {
+      await demoed();
+      $('btn-clear-demo').click();
+      expect($('demo-next').hidden).toBe(true);
+    });
+
+    it('starting the demo again replaces demoSealed with a new SealedSecret', async () => {
+      await demoed();
+      const first = $('output').value;
+      $('btn-demo').click();
+      await waitFor(() => sealed() && $('output').value !== first);
+      await tick();
+      $('btn-demo-validate').click();
+      await waitFor(() => /password: OK/.test($('output').value));
+      expect($('input').value).not.toBe(first);
+      expect($('input').value).toContain('kind: SealedSecret');
+    });
   });
 });

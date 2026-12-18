@@ -62,10 +62,12 @@ export function init(root: Document): void {
   let demoActive = false;
   let demoToken = 0;
   let demoPriv = '';
+  let demoSealed = '';
   let blobUrls: string[] = [];
   const banner = el<HTMLElement>('demo-banner');
   const linkPublic = el<HTMLAnchorElement>('link-demo-public');
   const linkPrivate = el<HTMLAnchorElement>('link-demo-private');
+  const demoNext = el<HTMLElement>('demo-next');
 
   const scope = (): Scope => (radios.find((r) => r.checked)?.value as Scope) ?? 'strict';
   const setStatus = (msg: string, isError = false) => {
@@ -157,7 +159,10 @@ export function init(root: Document): void {
   }
 
   async function startDemo(): Promise<void> {
-    if (priv.value.trim() && priv.value !== demoPriv && !win.confirm('Replace the private key you pasted with a throwaway demo key?')) return;
+    if (priv.value.trim() && priv.value !== demoPriv && !win.confirm('Replace the private key you pasted with a throwaway demo key?')) {
+      demoToken++; // a generation already running must not overwrite the pasted key
+      return;
+    }
     const token = ++demoToken;
     setResult('Generating demo keys…');
     try {
@@ -177,10 +182,16 @@ export function init(root: Document): void {
       link(linkPublic, keys.publicKeyPem);
       link(linkPrivate, keys.privateKeyPem);
       demoActive = true;
+      demoSealed = '';
+      demoNext.hidden = true;
       banner.hidden = false;
       privInPubWarning = '';
       onKeysChanged();
       await run('seal');
+      if (token === demoToken && demoActive && output.value.includes('kind: SealedSecret')) {
+        demoSealed = output.value;
+        demoNext.hidden = false;
+      }
     } catch (e) {
       if (token !== demoToken) return;
       setResult(`Could not generate demo keys: ${errorMessage(e)}`, true);
@@ -193,27 +204,55 @@ export function init(root: Document): void {
     priv.value = '';
     demoPriv = '';
     revokeBlobs();
-    banner.hidden = true;
-    demoActive = false;
+    hideDemoUi();
     privInPubWarning = '';
     onKeysChanged();
+  }
+
+  /** Hide banner and follow-up buttons without touching what the user typed. */
+  function hideDemoUi(): void {
+    banner.hidden = true;
+    demoNext.hidden = true;
+    demoActive = false;
+    demoSealed = '';
+  }
+
+  function clearDemoState(): void {
+    if (!demoActive) return;
+    demoToken++;
+    revokeBlobs();
+    hideDemoUi();
+  }
+
+  async function followUp(action: 'validate' | 'decrypt'): Promise<void> {
+    if (!demoActive || !demoSealed) return;
+    input.value = demoSealed;
+    lastDetected = detectScope(input.value);
+    if (lastDetected) for (const r of radios) r.checked = r.value === lastDetected;
+    await run(action);
   }
 
   const nsFromUrlValid = () => readNsFromUrl(win.location).ns;
   el<HTMLButtonElement>('btn-demo').addEventListener('click', () => void startDemo());
   el<HTMLButtonElement>('btn-clear-demo').addEventListener('click', clearDemo);
+  el<HTMLButtonElement>('btn-demo-validate').addEventListener('click', () => void followUp('validate'));
+  el<HTMLButtonElement>('btn-demo-decrypt').addEventListener('click', () => void followUp('decrypt'));
 
   for (const r of radios) r.addEventListener('change', () => { invalidate(); refresh(); });
   for (const a of ACTIONS) buttons[a].addEventListener('click', () => void run(a));
 
   pub.addEventListener('input', () => {
+    clearDemoState();
     writePubToUrl(pub.value);
     privInPubWarning = PRIVATE_KEY_RE.test(pub.value)
       ? 'That looks like a private key — it was not added to the URL. Use the private key field.'
       : '';
     onKeysChanged();
   });
-  priv.addEventListener('input', onKeysChanged);
+  priv.addEventListener('input', () => {
+    clearDemoState();
+    onKeysChanged();
+  });
   input.addEventListener('input', () => {
     const detected = detectScope(input.value);
     if (detected && detected !== lastDetected) for (const r of radios) r.checked = r.value === detected;
